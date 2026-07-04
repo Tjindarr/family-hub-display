@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import type { Reward, RewardClaim, Kid, ChoreLog, Chore, Grade } from "@/lib/chores-types";
 import { choresApi } from "@/lib/chores-api";
 import { Button } from "@/components/ui/button";
