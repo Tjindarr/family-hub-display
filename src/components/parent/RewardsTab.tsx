@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import type { Reward, RewardClaim, Kid, ChoreLog, Chore, Grade } from "@/lib/chores-types";
 import { choresApi } from "@/lib/chores-api";
 import { Button } from "@/components/ui/button";
@@ -90,8 +90,76 @@ export function RewardsTab({ data, refresh, showAdd, setShowAdd }: any) {
         ))}
       </div>
 
+      <PointsSummary data={data} />
+
       <ClaimHistory data={data} refresh={refresh} />
     </>
+  );
+}
+
+function PointsSummary({ data }: any) {
+  const kids: Kid[] = data.kids || [];
+  const rewards: Reward[] = data.rewards || [];
+  const logs: ChoreLog[] = data.logs || [];
+  const chores: Chore[] = data.chores || [];
+  const grades: Grade[] = data.grades || [];
+  const claims: RewardClaim[] = data.rewardClaims || [];
+  const rewardMap = new Map(rewards.map((r) => [r.id, r]));
+
+  const now = new Date();
+
+  const summary = useMemo(() => {
+    return kids.map((kid) => {
+      const kidClaims = claims
+        .filter((c) => c.kidId === kid.id)
+        .sort((a, b) => new Date(a.claimedAt).getTime() - new Date(b.claimedAt).getTime());
+
+      let totalSpent = 0;
+      let afterLatestClaim = 0;
+      kidClaims.forEach((c) => {
+        const cost = rewardMap.get(c.rewardId)?.pointsCost ?? 0;
+        const earned = earnedPointsUpTo(kid.id, new Date(c.claimedAt), logs, chores, grades);
+        totalSpent += cost;
+        afterLatestClaim = earned - totalSpent;
+      });
+
+      const currentEarned = earnedPointsUpTo(kid.id, now, logs, chores, grades);
+      const currentPoints = currentEarned - totalSpent;
+
+      return {
+        kid,
+        currentPoints,
+        afterLatestClaim: kidClaims.length > 0 ? afterLatestClaim : currentPoints,
+      };
+    });
+  }, [kids, claims, rewardMap, logs, chores, grades]);
+
+  if (kids.length === 0) return null;
+
+  return (
+    <div className="mt-2 space-y-2">
+      <h2 className="text-xl font-semibold">Points</h2>
+      <div className="grid grid-cols-2 gap-2">
+        {summary.map(({ kid, currentPoints, afterLatestClaim }) => (
+          <Card key={kid.id}>
+            <CardContent className="p-3 space-y-1">
+              <div className="flex items-center gap-2">
+                <KidAvatar kid={kid} size={20} />
+                <span className="font-semibold text-base">{kid.name}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Current</span>
+                <span className="font-semibold">{currentPoints}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">After last claim</span>
+                <span className="font-semibold text-primary">{afterLatestClaim}</span>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
   );
 }
 
