@@ -804,6 +804,10 @@ function MobilePowerFlowList({ value, onChange, config }: { value: PowerFlowConf
           </div>
           <div className="flex items-center gap-3 flex-wrap text-[10px]">
             <label className="flex items-center gap-1">
+              <Switch checked={!!w.showEnergyToday} onCheckedChange={(c) => upd(i, { showEnergyToday: c })} />
+              kWh today
+            </label>
+            <label className="flex items-center gap-1">
               <Switch checked={!!w.show24hChart} onCheckedChange={(c) => upd(i, { show24hChart: c })} />
               24h chart
             </label>
