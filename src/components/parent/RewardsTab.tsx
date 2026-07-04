@@ -90,6 +90,8 @@ export function RewardsTab({ data, refresh, showAdd, setShowAdd }: any) {
         ))}
       </div>
 
+      <PointsSummary data={data} />
+
       <ClaimHistory data={data} refresh={refresh} />
     </>
   );
