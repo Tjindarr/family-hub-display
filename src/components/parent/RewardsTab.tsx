@@ -1,14 +1,32 @@
 import { useState } from "react";
-import type { Reward } from "@/lib/chores-types";
+import type { Reward, RewardClaim, Kid, ChoreLog, Chore, Grade } from "@/lib/chores-types";
 import { choresApi } from "@/lib/chores-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Trash2, X } from "lucide-react";
+import { Trash2, X, History } from "lucide-react";
 import { toast } from "sonner";
+import { KidAvatar } from "@/components/KidAvatar";
 
 const REWARD_EMOJIS = ["🎁", "🍕", "🎮", "📱", "🍦", "🎬", "⚽", "🎨", "🏊", "💵"];
+
+/** Earned points (chores + grades) for a kid up to and including a timestamp */
+function earnedPointsUpTo(kidId: string, cutoff: Date, logs: ChoreLog[], chores: Chore[], grades: Grade[]): number {
+  const choreMap = new Map(chores.map((c) => [c.id, c]));
+  const chorePts = logs
+    .filter((l) => l.kidId === kidId && !l.undoneAt && !l.choreId.startsWith("grade_") && new Date(l.completedAt) <= cutoff)
+    .reduce((sum, l) => {
+      const base = choreMap.get(l.choreId)?.points ?? l.points ?? 0;
+      const mult = l.bonusMultiplier || 1;
+      const early = l.earlyBonusEarned || 0;
+      return sum + base * mult + early;
+    }, 0);
+  const gradePts = (grades || [])
+    .filter((g) => g.kidId === kidId && new Date(g.date) <= cutoff)
+    .reduce((s, g) => s + (g.pointsAwarded || 0), 0);
+  return chorePts + gradePts;
+}
 
 export function RewardsTab({ data, refresh, showAdd, setShowAdd }: any) {
   const [title, setTitle] = useState("");
