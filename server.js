@@ -161,6 +161,79 @@ async function sendPush(targetRole, payload, targetKidId) {
 // JSON body parsing
 app.use(express.json({ limit: "50mb" }));
 
+// ── Tibber API (server-only personal token; authenticated dashboard callers) ──
+const tibberCache = new Map();
+const tibberPending = new Map();
+function authorizeTibber(req, res) {
+  const { haToken } = getHAConfig();
+  const supplied = req.headers.authorization || "";
+  const expected = haToken ? `Bearer ${haToken}` : "";
+  if (!expected || supplied.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
+    res.status(401).json({ error: "Save your Home Assistant connection, then reload the dashboard to authorize Tibber access." });
+    return false;
+  }
+  if (!process.env.TIBBER_API_TOKEN) {
+    res.status(503).json({ error: "Add TIBBER_API_TOKEN as a private Unraid container variable and restart HomeDash." });
+    return false;
+  }
+  res.set("Cache-Control", "no-store");
+  return true;
+}
+
+async function queryTibber(query, variables, cacheKey) {
+  const cached = tibberCache.get(cacheKey);
+  if (cached && Date.now() - cached.time < 5 * 60_000) return cached.data;
+  if (tibberPending.has(cacheKey)) return tibberPending.get(cacheKey);
+  const pending = (async () => {
+    const response = await fetch("https://api.tibber.com/v1-beta/gql", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.TIBBER_API_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) {
+      const message = response.status === 401 || response.status === 403 ? "Tibber rejected the token. Check its validity and home/consumption access scopes." : response.status === 429 ? "Tibber rate limit reached. Try again later." : "Tibber is temporarily unavailable.";
+      throw new Error(message);
+    }
+    const body = await response.json();
+    if (body.errors?.length || !body.data?.viewer) throw new Error("Tibber could not return this data. Check your token scopes, home ID and active subscription.");
+    if (tibberCache.size >= 100) tibberCache.delete(tibberCache.keys().next().value);
+    tibberCache.set(cacheKey, { time: Date.now(), data: body.data.viewer });
+    return body.data.viewer;
+  })();
+  tibberPending.set(cacheKey, pending);
+  try { return await pending; } finally { tibberPending.delete(cacheKey); }
+}
+
+app.get("/api/tibber/homes", async (req, res) => {
+  if (!authorizeTibber(req, res)) return;
+  try {
+    const viewer = await queryTibber("query { viewer { homes { id appNickname address { address1 } } } }", {}, "homes");
+    res.json((viewer.homes || []).map((home) => ({ id: home.id, name: home.appNickname || home.address?.address1 || home.id })));
+  } catch (err) { res.status(502).json({ error: err.name === "TimeoutError" ? "Tibber took too long to respond. Try again." : err.message }); }
+});
+
+app.get("/api/tibber/homes/:homeId/data", async (req, res) => {
+  if (!authorizeTibber(req, res)) return;
+  const homeId = req.params.homeId;
+  const days = Number(req.query.days ?? 7);
+  if (!/^[a-zA-Z0-9-]{1,80}$/.test(homeId) || !Number.isInteger(days) || days < 2 || days > 30) {
+    return res.status(400).json({ error: "Choose a valid Tibber home ID and between 2 and 30 days." });
+  }
+  try {
+    const viewer = await queryTibber(`query HomeDashEnergy($last: Int!) {
+      viewer { homes {
+        id appNickname timeZone address { address1 }
+        currentSubscription { priceInfo(resolution: QUARTER_HOURLY) { current { total currency startsAt } } }
+        consumption(resolution: DAILY, last: $last) { nodes { from to consumption consumptionUnit cost currency } }
+      } }
+    }`, { last: days + 1 }, `data:${days}`);
+    const home = (viewer.homes || []).find((h) => h.id === homeId);
+    if (!home) return res.status(404).json({ error: "This Tibber home is unavailable to your token." });
+    res.json(home);
+  } catch (err) { res.status(502).json({ error: err.name === "TimeoutError" ? "Tibber took too long to respond. Try again." : err.message }); }
+});
+
 // --- Config API ---
 app.get("/api/config", (_req, res) => {
   try {

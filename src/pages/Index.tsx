@@ -19,6 +19,7 @@ import ActionWidget from "@/components/ActionWidget";
 import CameraGridWidget from "@/components/CameraGridWidget";
 import ParcelWidget from "@/components/ParcelWidget";
 import PowerFlowWidget from "@/components/PowerFlowWidget";
+import TibberWidget from "@/components/TibberWidget";
 import EnergyFlowWidget from "@/components/EnergyFlowWidget";
 import { runAction } from "@/lib/actions";
 import { useKioskMode } from "@/hooks/useKioskMode";
@@ -78,6 +79,7 @@ function getDefaultWidgetIds(
   parcelIds: string[] = [],
   powerFlowIds: string[] = [],
   energyFlowIds: string[] = [],
+  tibberIds: string[] = [],
 ): string[] {
   return [
     ...getTempGroupIds(tempEntities),
@@ -94,6 +96,7 @@ function getDefaultWidgetIds(
     ...actionWidgetIds.map((id) => `action_${id}`),
     ...powerFlowIds.map((id) => `power_${id}`),
     ...energyFlowIds.map((id) => `energy_${id}`),
+    ...tibberIds.map((id) => `tibber_${id}`),
     ...parcelIds.map((id) => `parcel_${id}`),
     ...rssIds.map((id) => `rss_${id}`),
     ...(hasNotifications ? ["notifications"] : []),
@@ -308,6 +311,13 @@ const Index = () => {
     }
     return config.parcelWidgets || [];
   }, [isKiosk, isDemo, config.parcelWidgets]);
+
+  const effectiveTibberWidgets = useMemo(() => {
+    if (!isKiosk && isDemo && !(config.tibberWidgets || []).length) {
+      return [{ id: "demo_tibber", label: "Tibber", homeId: "", days: 7, chartHeight: 150 }];
+    }
+    return config.tibberWidgets || [];
+  }, [isKiosk, isDemo, config.tibberWidgets]);
 
   // Inject demo power flow
   const effectivePowerFlows = useMemo(() => {
@@ -635,6 +645,7 @@ const Index = () => {
         "sensorgrid_demo_grid",
         "action_demo_actions",
         "power_demo_power_flow",
+        "tibber_demo_tibber",
         "energy_demo_energy_flow",
         "cameragrid_demo_cameras",
         "chores",
@@ -661,9 +672,10 @@ const Index = () => {
         chores: { colSpan: 2, row: 7, rowSpan: 1 },
         parcel_demo_parcels: { colSpan: 2, row: 8, rowSpan: 1 },
         vehicle_demo_vehicle: { colSpan: 2, row: 8, rowSpan: 1 },
+        tibber_demo_tibber: { colSpan: 4, row: 10, rowSpan: 1 },
         rss_demo_rss: { colSpan: 4, row: 9, rowSpan: 1 },
       } as Record<string, any>,
-      rowHeights: { 1: 220, 2: 240, 3: 280, 4: 220, 5: 220, 6: 260, 7: 260, 8: 240, 9: 200 } as Record<number, number>,
+      rowHeights: { 1: 220, 2: 240, 3: 280, 4: 220, 5: 220, 6: 260, 7: 260, 8: 240, 9: 200, 10: 260 } as Record<number, number>,
     };
   }, [isDemo, config.widgetOrder]);
 
@@ -702,6 +714,7 @@ const Index = () => {
       parcelIds,
       powerFlowIds,
       energyFlowIds,
+      effectiveTibberWidgets.map((w) => w.id),
     );
     const order = demoLayout?.widgetOrder || config.widgetOrder;
     if (order && order.length > 0) {
@@ -722,6 +735,7 @@ const Index = () => {
     hasNotifications,
     hasPollen,
     config.foodMenuConfig,
+    effectiveTibberWidgets,
   ]);
 
   const getWidgetGroup = (id: string) => effectiveWidgetLayouts[id]?.widgetGroup || "";
@@ -836,6 +850,10 @@ const Index = () => {
       const pCfg = effectiveParcelWidgets.find((p) => p.id === pId);
       if (!pCfg) return null;
       return <ParcelWidget config={pCfg} getState={getCachedState} onStateChange={onStateChange} fontSizes={fs} demoMode={isDemo} />;
+    }
+    if (id.startsWith("tibber_")) {
+      const cfg = effectiveTibberWidgets.find((w) => `tibber_${w.id}` === id);
+      return cfg ? <TibberWidget config={cfg} dashboardToken={config.haToken} fontSizes={fs} demoMode={isDemo} /> : null;
     }
     if (id.startsWith("power_")) {
       const pid = id.replace("power_", "");

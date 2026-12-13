@@ -11,6 +11,8 @@ import PhotoManager from "@/components/PhotoManager";
 import IconPicker from "@/components/IconPicker";
 import { ActionWidgetsEditor, MobileLayoutEditor, ActionEditor, CameraGridsEditor, MobileDashboardEditor } from "@/components/MobileConfigTab";
 import type { DashboardConfig, TemperatureEntityConfig, WidgetLayout, PhotoWidgetConfig, PersonEntityConfig, PersonCardFontSizes, CalendarEntityConfig, CalendarDisplayConfig, WeatherConfig, ThemeId, FoodMenuConfig, GeneralSensorConfig, SensorChartType, SensorInfoItem, SensorChartSeries, ChartGrouping, ChartAggregation, SensorGridConfig, SensorGridCellConfig, SensorGridCellInterval, SensorGridValueMap, SensorGridVisibilityFilter, RssNewsConfig, GlobalFontSizes, WidgetFontSizes, NotificationConfig, NotificationAlertRule, GlobalFormatConfig, DateFormatStyle, TimeFormatStyle, VehicleConfig, VehicleSection, VehicleEntityMapping, WidgetStyleConfig, PollenConfig, PollenSensorConfig, ChoreWidgetConfig, ChoreReminderConfig, ActionWidgetConfig, MobileLayoutConfig, MobileDashboardConfig, CameraGridConfig, CameraConfig, ParcelWidgetConfig, PowerFlowConfig, PowerFlowDeviceConfig, EnergyFlowConfig } from "@/lib/config";
+import TibberWidgetsEditor from "@/components/TibberWidgetsEditor";
+import type { TibberWidgetConfig } from "@/lib/config";
 import { DEFAULT_FONT_SIZES } from "@/lib/fontSizes";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
@@ -199,7 +201,7 @@ function getTempGroupIds(entities: { group?: number }[]): string[] {
   return ids;
 }
 
-function getDefaultWidgetIds(tempEntities: { group?: number }[], personCount: number, generalSensorIds: string[], sensorGridIds: string[], rssIds: string[], hasNotifications = false, vehicleIds: string[] = [], hasPollen = false, hasFoodMenu = false, hasChores = false, actionWidgetIds: string[] = [], cameraGridIds: string[] = [], parcelIds: string[] = [], powerFlowIds: string[] = [], energyFlowIds: string[] = []): string[] {
+function getDefaultWidgetIds(tempEntities: { group?: number }[], personCount: number, generalSensorIds: string[], sensorGridIds: string[], rssIds: string[], hasNotifications = false, vehicleIds: string[] = [], hasPollen = false, hasFoodMenu = false, hasChores = false, actionWidgetIds: string[] = [], cameraGridIds: string[] = [], parcelIds: string[] = [], powerFlowIds: string[] = [], energyFlowIds: string[] = [], tibberIds: string[] = []): string[] {
   return [
     ...getTempGroupIds(tempEntities),
     ...Array.from({ length: personCount }, (_, i) => `person_${i}`),
@@ -215,6 +217,7 @@ function getDefaultWidgetIds(tempEntities: { group?: number }[], personCount: nu
     ...actionWidgetIds.map((id) => `action_${id}`),
     ...powerFlowIds.map((id) => `power_${id}`),
     ...energyFlowIds.map((id) => `energy_${id}`),
+    ...tibberIds.map((id) => `tibber_${id}`),
     ...parcelIds.map((id) => `parcel_${id}`),
     ...rssIds.map((id) => `rss_${id}`),
     ...(hasNotifications ? ["notifications"] : []),
@@ -287,6 +290,7 @@ export default function ConfigPanel({ config, onSave }: ConfigPanelProps) {
   const [cameraGrids, setCameraGrids] = useState<CameraGridConfig[]>(config.cameraGrids || []);
   const [parcelWidgets, setParcelWidgets] = useState<ParcelWidgetConfig[]>(config.parcelWidgets || []);
   const [powerFlows, setPowerFlows] = useState<PowerFlowConfig[]>(config.powerFlows || []);
+  const [tibberWidgets, setTibberWidgets] = useState<TibberWidgetConfig[]>(config.tibberWidgets || []);
   const [energyFlows, setEnergyFlows] = useState<EnergyFlowConfig[]>(config.energyFlows || []);
   const [mobileLayout, setMobileLayout] = useState<MobileLayoutConfig>(config.mobileLayout || { sections: [] });
   const [mobileDashboard, setMobileDashboard] = useState<MobileDashboardConfig>(
@@ -308,13 +312,13 @@ export default function ConfigPanel({ config, onSave }: ConfigPanelProps) {
     rowHeights, lockWidgetHeights, photoConfig, personEntities, theme, blackout, foodMenuConfig, generalSensors,
     sensorGrids, rssFeeds, notificationConfig, vehicles, pollenConfig, globalFontSizes, widgetFontSizes,
     personCardFontSizes, widgetStyles, globalFormat, enableChores, choreWidgetConfig, choreReminderConfig,
-    actionWidgets, cameraGrids, parcelWidgets, powerFlows, energyFlows, mobileLayout, mobileDashboard, wallpaper,
+    actionWidgets, cameraGrids, parcelWidgets, powerFlows, energyFlows, tibberWidgets, mobileLayout, mobileDashboard, wallpaper,
   }), [haUrl, haToken, refreshInterval, tempEntities, calendarEntityConfigs, calendarDayColor, calendarTimeColor,
     calendarDisplay, weatherConfig, electricityEntity, electricitySurcharge, widgetLayouts, gridColumns, rowColumns,
     rowHeights, lockWidgetHeights, photoConfig, personEntities, theme, blackout, foodMenuConfig, generalSensors,
     sensorGrids, rssFeeds, notificationConfig, vehicles, pollenConfig, globalFontSizes, widgetFontSizes,
     personCardFontSizes, widgetStyles, globalFormat, enableChores, choreWidgetConfig, choreReminderConfig,
-    actionWidgets, cameraGrids, parcelWidgets, powerFlows, energyFlows, mobileLayout, mobileDashboard, wallpaper]);
+    actionWidgets, cameraGrids, parcelWidgets, powerFlows, energyFlows, tibberWidgets, mobileLayout, mobileDashboard, wallpaper]);
   const savedSnapshotRef = useRef<string>(currentSnapshot);
   // Re-baseline when panel opens (config may have changed from elsewhere)
   useEffect(() => { if (open) savedSnapshotRef.current = currentSnapshot; /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open]);
@@ -346,7 +350,7 @@ export default function ConfigPanel({ config, onSave }: ConfigPanelProps) {
     const pkIds = (config.parcelWidgets || []).map((p) => p.id);
     const pwIds = (config.powerFlows || []).map((p) => p.id);
     const efIds = (config.energyFlows || []).map((p) => p.id);
-    const defaults = getDefaultWidgetIds(config.temperatureEntities, (config.personEntities || []).length, gsIds, sgIds, rsIds, hn, vcIds, (config.pollenConfig?.sensors?.length ?? 0) > 0, hasFM, config.enableChores || config.choreWidgetConfig?.enabled, awIds, cgIds, pkIds, pwIds, efIds);
+    const defaults = getDefaultWidgetIds(config.temperatureEntities, (config.personEntities || []).length, gsIds, sgIds, rsIds, hn, vcIds, (config.pollenConfig?.sensors?.length ?? 0) > 0, hasFM, config.enableChores || config.choreWidgetConfig?.enabled, awIds, cgIds, pkIds, pwIds, efIds, (config.tibberWidgets || []).map((w) => w.id));
     if (config.widgetOrder && config.widgetOrder.length > 0) {
       const validSet = new Set(defaults);
       const ordered = config.widgetOrder.filter((id) => validSet.has(id));
@@ -376,6 +380,7 @@ export default function ConfigPanel({ config, onSave }: ConfigPanelProps) {
     actionWidgets.forEach((aw) => { labelMap[`action_${aw.id}`] = aw.label || `Actions ${aw.id}`; });
     parcelWidgets.forEach((pw) => { labelMap[`parcel_${pw.id}`] = pw.label || `Parcels ${pw.id}`; });
     powerFlows.forEach((pf) => { labelMap[`power_${pf.id}`] = pf.label || `Power Flow ${pf.id}`; });
+    tibberWidgets.forEach((w) => { labelMap[`tibber_${w.id}`] = w.label || "Tibber"; });
     energyFlows.forEach((ef) => { labelMap[`energy_${ef.id}`] = ef.label || `Energy Flow ${ef.id}`; });
     rssFeeds.forEach((rf) => { labelMap[`rss_${rf.id}`] = rf.label || `RSS ${rf.id}`; });
     vehicles.forEach((vc) => { labelMap[`vehicle_${vc.id}`] = vc.name || `Vehicle ${vc.id}`; });
@@ -390,7 +395,7 @@ export default function ConfigPanel({ config, onSave }: ConfigPanelProps) {
     const pwIds = powerFlows.map((p) => p.id);
     const efIds = energyFlows.map((p) => p.id);
     const hasFM = !!(foodMenuConfig.calendarEntity || foodMenuConfig.skolmatenEntity);
-    const defaults = getDefaultWidgetIds(tempEntities, personEntities.length, gsIds, sgIds, rsIds, hasNotif, vcIds, pollenConfig.sensors.length > 0, hasFM, enableChores || choreWidgetConfig.enabled, awIds, cgIds, pkIds, pwIds, efIds);
+    const defaults = getDefaultWidgetIds(tempEntities, personEntities.length, gsIds, sgIds, rsIds, hasNotif, vcIds, pollenConfig.sensors.length > 0, hasFM, enableChores || choreWidgetConfig.enabled, awIds, cgIds, pkIds, pwIds, efIds, tibberWidgets.map((w) => w.id));
     const validSet = new Set(defaults);
     const currentValid = widgetOrder.filter((id) => validSet.has(id));
     const missing = defaults.filter((id) => !currentValid.includes(id));
@@ -399,9 +404,9 @@ export default function ConfigPanel({ config, onSave }: ConfigPanelProps) {
     return finalOrder.map((id) => ({
       id,
       label: labelMap[id] || id,
-      defaultSpan: ["electricity", "calendar", "photos", "food_menu"].includes(id) || id.startsWith("general_") || id.startsWith("sensorgrid_") || id.startsWith("cameragrid_") || id.startsWith("rss_") || id.startsWith("parcel_") || id.startsWith("power_") || id.startsWith("energy_") ? 2 : 1,
+      defaultSpan: ["electricity", "calendar", "photos", "food_menu"].includes(id) || id.startsWith("general_") || id.startsWith("sensorgrid_") || id.startsWith("cameragrid_") || id.startsWith("rss_") || id.startsWith("parcel_") || id.startsWith("power_") || id.startsWith("energy_") || id.startsWith("tibber_") ? 2 : 1,
     }));
-  }, [widgetOrder, tempEntities, personEntities, generalSensors, sensorGrids, cameraGrids, actionWidgets, parcelWidgets, powerFlows, energyFlows, rssFeeds, vehicles, pollenConfig]);
+  }, [widgetOrder, tempEntities, personEntities, generalSensors, sensorGrids, cameraGrids, actionWidgets, parcelWidgets, powerFlows, energyFlows, tibberWidgets, rssFeeds, vehicles, pollenConfig]);
 
   const getColSpan = (id: string, fallback = 1) => widgetLayouts[id]?.colSpan || fallback;
   const getRow = (id: string, fallback = 1) => widgetLayouts[id]?.row || fallback;
@@ -474,6 +479,7 @@ export default function ConfigPanel({ config, onSave }: ConfigPanelProps) {
       parcelWidgets,
       powerFlows,
       energyFlows,
+      tibberWidgets,
       mobileLayout,
       mobileDashboard,
       wallpaper,
@@ -3060,6 +3066,10 @@ function WidgetStyleControls({ style, onChange, fields }: {
               ))}
             </CollapsibleSection>
 
+
+            <CollapsibleSection title="Tibber">
+              <TibberWidgetsEditor widgets={tibberWidgets} onChange={setTibberWidgets} dashboardToken={haToken} />
+            </CollapsibleSection>
 
             <CollapsibleSection
               title="Power Flow"

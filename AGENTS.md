@@ -1,0 +1,7 @@
+# Project architecture
+
+- Extend the existing Docker Express server for direct Tibber calls; the Unraid deployment must not depend on a separate hosted backend.
+- Keep the Tibber personal access token in the container's `TIBBER_API_TOKEN` environment variable, never in browser configuration or API responses; authorize Tibber endpoints against the configured dashboard HA token to avoid anonymous household-data access.
+- Use Tibber GraphQL daily consumption costs and quarter-hour current prices, not the device-focused Data API, because household usage and daily cost are available together there.
+- Use the shared Tibber settings editor for main and mobile-owned widgets so both expose identical options; prefix layout IDs with `tibber_`.
+- Normalize Tibber history into complete calendar days in the home's time zone; missing data stays null and is never inferred from current prices.
