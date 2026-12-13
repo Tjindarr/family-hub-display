@@ -13,6 +13,7 @@ export default function TibberWidget({ config, dashboardToken, demoMode = false,
   const consumptionColor = config.consumptionColor || "hsl(var(--primary))";
   const costColor = config.costColor || "hsl(var(--muted-foreground))";
   const dateFontSize = config.dateFontSize || fs.label;
+  const topValueStyle = { fontSize: `clamp(12px, 5cqw, ${fs.value}px)`, color: config.currentPriceColor };
   const query = useQuery({
     queryKey: ["tibber-data", config.homeId, days, dashboardToken],
     queryFn: async ({ signal }) => normalizeTibberHome(await tibberRequest(`homes/${encodeURIComponent(config.homeId)}/data?days=${days}`, dashboardToken, signal), days),
@@ -30,10 +31,10 @@ export default function TibberWidget({ config, dashboardToken, demoMode = false,
       {data && <>
         <div className="flex shrink-0 items-start justify-between gap-2 px-1 mb-1">
           {config.showCurrentPrice !== false && <div className="shrink-0" aria-label="Current price">
-            <div className="font-mono font-semibold text-primary" style={{ fontSize: `clamp(12px, 5cqw, ${fs.value}px)`, color: config.currentPriceColor }}>{format(data.currentPrice, 3)} <span style={{ fontSize: fs.label }}>{data.currency}/kWh</span></div>
+            <div className="font-mono font-semibold text-primary" style={topValueStyle}>{format(data.currentPrice, 3)} <span style={{ fontSize: fs.label }}>{data.currency}/kWh</span></div>
           </div>}
           <div className="text-right ml-auto min-w-0" aria-label={`This month (${data.month})${monthTotals?.incomplete ? " · partial data" : ""}`} title={`This month (${data.month})${monthTotals?.incomplete ? " · partial data" : ""}`}>
-            <div className="font-mono flex flex-wrap justify-end gap-x-1" style={{ fontSize: `clamp(10px, 4cqw, ${fs.body}px)` }}><span className="whitespace-nowrap">{format(monthTotals?.consumption, 0)} kWh</span><span className="whitespace-nowrap" style={{ color: config.monthCostColor }}>· {format(monthTotals?.cost, 0)} {data.currency}</span></div>
+            <div className="font-mono font-semibold text-primary flex flex-wrap justify-end gap-x-1" style={topValueStyle}><span className="whitespace-nowrap">{format(monthTotals?.consumption, 0)} <span style={{ fontSize: fs.label }}>kWh</span></span><span className="whitespace-nowrap">· {format(monthTotals?.cost, 0)} <span style={{ fontSize: fs.label }}>{data.currency}</span></span></div>
           </div>
         </div>
         <div role="img" aria-label={`${demo ? "Demo data: " : ""}Daily electricity consumption in kWh and cost in ${data.currency} for the last ${days} complete days`} className="w-full flex-auto min-h-0 min-w-0" style={{ height: config.chartHeight || 150 }}>
