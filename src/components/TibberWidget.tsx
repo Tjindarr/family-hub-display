@@ -33,7 +33,7 @@ export default function TibberWidget({ config, dashboardToken, demoMode = false,
             <div className="font-mono font-semibold text-primary" style={{ fontSize: `clamp(12px, 5cqw, ${fs.value}px)`, color: config.currentPriceColor }}>{format(data.currentPrice, 3)} <span style={{ fontSize: fs.label }}>{data.currency}/kWh</span></div>
           </div>}
           <div className="text-right ml-auto min-w-0" aria-label={`This month (${data.month})${monthTotals?.incomplete ? " · partial data" : ""}`} title={`This month (${data.month})${monthTotals?.incomplete ? " · partial data" : ""}`}>
-            <div className="font-mono flex flex-wrap justify-end gap-x-1" style={{ fontSize: `clamp(10px, 4cqw, ${fs.body}px)` }}><span className="whitespace-nowrap">{format(monthTotals?.consumption, 1)} kWh</span><span className="whitespace-nowrap" style={{ color: config.monthCostColor }}>· {format(monthTotals?.cost)} {data.currency}</span></div>
+            <div className="font-mono flex flex-wrap justify-end gap-x-1" style={{ fontSize: `clamp(10px, 4cqw, ${fs.body}px)` }}><span className="whitespace-nowrap">{format(monthTotals?.consumption, 0)} kWh</span><span className="whitespace-nowrap" style={{ color: config.monthCostColor }}>· {format(monthTotals?.cost, 0)} {data.currency}</span></div>
           </div>
         </div>
         <div role="img" aria-label={`${demo ? "Demo data: " : ""}Daily electricity consumption in kWh and cost in ${data.currency} for the last ${days} complete days`} className="w-full flex-auto min-h-0 min-w-0" style={{ height: config.chartHeight || 150 }}>
