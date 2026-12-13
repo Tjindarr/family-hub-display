@@ -1,5 +1,6 @@
 # Current work
-- [ ] Verify Tibber price and daily household consumption/cost API.
-- [ ] Add secure direct Tibber integration to the existing Docker server.
-- [ ] Add Tibber widget, shared main/mobile settings and demo data.
-- [ ] Add setup documentation, tests and browser verification.
+- [x] Verify Tibber price and daily household consumption/cost API.
+- [x] Add secure direct Tibber integration to the existing Docker server.
+- [x] Add Tibber widget, shared main/mobile settings and demo data.
+- [x] Add setup documentation, tests and browser verification.
+- [ ] Verify real Tibber account data — waits on the owner's token and updated Unraid container.

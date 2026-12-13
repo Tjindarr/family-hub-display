@@ -511,6 +511,7 @@ export default function ConfigPanel({ config, onSave }: ConfigPanelProps) {
       <Button
         variant="ghost"
         size="icon"
+        aria-label="Dashboard settings"
         onClick={() => setOpen(true)}
         className="text-muted-foreground hover:text-foreground"
       >

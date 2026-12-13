@@ -168,7 +168,9 @@ function authorizeTibber(req, res) {
   const { haToken } = getHAConfig();
   const supplied = req.headers.authorization || "";
   const expected = haToken ? `Bearer ${haToken}` : "";
-  if (!expected || supplied.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
+  const suppliedBytes = Buffer.from(supplied);
+  const expectedBytes = Buffer.from(expected);
+  if (!expected || suppliedBytes.length !== expectedBytes.length || !crypto.timingSafeEqual(suppliedBytes, expectedBytes)) {
     res.status(401).json({ error: "Save your Home Assistant connection, then reload the dashboard to authorize Tibber access." });
     return false;
   }

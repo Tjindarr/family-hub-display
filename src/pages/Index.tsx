@@ -907,6 +907,7 @@ const Index = () => {
     if (id === "photos" || id === "food_menu") return 2;
     if (id.startsWith("power_")) return 2;
     if (id.startsWith("energy_")) return 2;
+    if (id.startsWith("tibber_")) return 2;
     return 1;
   };
 

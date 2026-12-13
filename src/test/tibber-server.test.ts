@@ -28,6 +28,7 @@ describe("Docker Tibber API", () => {
     const result = await call("/api/tibber/homes", { headers: {} });
     expect(result.code).toBe(401);
     expect(fetch).not.toHaveBeenCalled();
+    expect((await call("/api/tibber/homes", { headers: { authorization: "é".repeat(27) } })).code).toBe(401);
   });
   it("explains missing server credentials without leaking data", async () => {
     const { call, fetch } = harness("");
