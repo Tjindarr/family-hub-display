@@ -36,11 +36,7 @@ export default function TibberWidget({ config, dashboardToken, demoMode = false,
             <div className="font-mono flex flex-wrap justify-end gap-x-1" style={{ fontSize: `clamp(10px, 4cqw, ${fs.body}px)` }}><span className="whitespace-nowrap">{format(monthTotals?.consumption, 1)} kWh</span><span className="whitespace-nowrap" style={{ color: config.monthCostColor }}>· {format(monthTotals?.cost)} {data.currency}</span></div>
           </div>
         </div>
-        <div className="flex shrink-0 items-center justify-between gap-2 text-muted-foreground px-1 mb-1">
-          <span>Last {days} complete days</span>
-          {demo && <span className="text-primary">Demo data</span>}
-        </div>
-        <div role="img" aria-label={`Daily electricity consumption in kWh and cost in ${data.currency} for the last ${days} complete days`} className="w-full flex-auto min-h-0 min-w-0" style={{ height: config.chartHeight || 150 }}>
+        <div role="img" aria-label={`${demo ? "Demo data: " : ""}Daily electricity consumption in kWh and cost in ${data.currency} for the last ${days} complete days`} className="w-full flex-auto min-h-0 min-w-0" style={{ height: config.chartHeight || 150 }}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={data.days} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
               <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
