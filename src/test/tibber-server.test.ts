@@ -49,11 +49,12 @@ describe("Docker Tibber API", () => {
     const [url, options] = fetch.mock.calls[0];
     expect(url).toBe("https://api.tibber.com/v1-beta/gql");
     const request = JSON.parse(options.body);
-    expect(request.variables.last).toBe(8);
+    expect(request.variables.last).toBe(32);
     expect(request.query).toContain("consumption(resolution: DAILY");
     expect(request.query).toContain("QUARTER_HOURLY");
     expect(request.query).toContain("cost currency");
     await call("/api/tibber/homes/:homeId/data");
+    await call("/api/tibber/homes/:homeId/data", { query: { days: "2" } });
     expect(fetch).toHaveBeenCalledTimes(1);
     expect((await call("/api/tibber/homes/:homeId/data", { params: { homeId: "other-home" } })).code).toBe(404);
   });

@@ -34,8 +34,9 @@ export default function TibberWidgetsEditor({ widgets, onChange, dashboardToken 
         <label className="text-xs">Days back (2–30)<Input aria-label="Tibber days back" type="number" min={2} max={30} className="h-7 w-24 text-xs mt-1" value={widget.days} onChange={(e) => update(index, { days: clampTibberDays(Number(e.target.value)) })} /></label>
         <label className="text-xs">Chart height (px)<Input aria-label="Tibber chart height" type="number" min={80} max={400} className="h-7 w-24 text-xs mt-1" value={widget.chartHeight || 150} onChange={(e) => update(index, { chartHeight: Math.min(400, Math.max(80, Number(e.target.value) || 150)) })} /></label>
         <label className="text-xs flex items-center gap-2"><Switch aria-label="Tibber demo data" checked={!!widget.demoMode} onCheckedChange={(demoMode) => update(index, { demoMode })} />Demo data</label>
+        <label className="text-xs flex items-center gap-2"><Switch aria-label="Show Tibber current price" checked={widget.showCurrentPrice !== false} onCheckedChange={(showCurrentPrice) => update(index, { showCurrentPrice })} />Show current price</label>
       </div>
-      <p className="text-[11px] text-muted-foreground">Shows the selected number of complete days before today. Tibber may delay readings; missing days stay blank.</p>
+      <p className="text-[11px] text-muted-foreground">Daily usage bars and a cost line show complete days before today. The top-right summary always covers this calendar month, resetting on the 1st. Delayed readings stay blank.</p>
     </div>)}
     <Button size="sm" variant="outline" onClick={() => onChange([...widgets, { id: `tb_${Date.now()}`, label: "Tibber", homeId: "", days: 7, chartHeight: 150 }])}><Icon icon="mdi:plus" className="w-4 h-4 mr-1" />Add Tibber widget</Button>
   </div>;

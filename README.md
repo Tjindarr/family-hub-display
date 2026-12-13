@@ -590,7 +590,7 @@ Live power consumption widget designed for Shelly / smart-plug fleets. Shows per
 
 ### Tibber — Direct Prices, Usage & Cost
 
-The **Tibber** widget connects directly to Tibber, without Home Assistant sensors. It shows the current quarter-hour electricity price and a grouped daily bar chart for consumption (kWh) and Tibber-reported energy cost, with separate, labeled axes. Choose **2–30 complete days before today**, chart height, and an optional demo-data mode. Totals cover the selected period; missing readings remain blank and partial totals are labeled.
+The **Tibber** widget connects directly to Tibber, without Home Assistant sensors. Turn **Show current price** on or off to display the current quarter-hour electricity price. The chart shows daily consumption (kWh) as **bars** and Tibber-reported daily cost as a **line**, with separate, labeled axes. Choose **2–30 complete days before today**, chart height, and an optional demo-data mode. The top-right summary always shows **this calendar month's consumed kWh and cost**, independently of the chart range, and resets on the **1st** in your home's time zone. Monthly totals include available readings through today; delayed or missing readings remain unknown and partial totals are labeled.
 
 **Unraid setup:**
 
@@ -602,7 +602,7 @@ The **Tibber** widget connects directly to Tibber, without Home Assistant sensor
 
 This uses [Tibber's GraphQL API](https://developer.tibber.com/docs/reference), which provides household consumption and daily costs. The newer [Data API](https://data-api.tibber.com/docs/) focuses on devices and prices and does not document the household daily-cost history needed here. Requests are cached for five minutes and the Tibber token stays on the Docker server. The frontend-only preview shows mock data; live requests require the updated Docker server and your token.
 
-**Cost caveat:** Daily bars use Tibber's reported `cost`, not today's price multiplied by historical usage. This is energy cost, not a complete electricity bill including all network/fixed charges. Recent readings may be delayed by Tibber; unavailable prices or daily readings are shown as missing, not zero.
+**Cost caveat:** The daily cost line and monthly totals use Tibber's reported `cost`, not today's price multiplied by historical usage. This is energy cost, not a complete electricity bill including all network/fixed charges. Recent readings may be delayed by Tibber; unavailable prices or daily readings are shown as missing, not zero.
 
 ---
 

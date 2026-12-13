@@ -1,4 +1,5 @@
 # Current work
+- [x] Update Tibber price visibility, month-to-date totals, and daily usage bars with a cost line; verify tests and main/mobile views.
 - [x] Verify Tibber price and daily household consumption/cost API.
 - [x] Add secure direct Tibber integration to the existing Docker server.
 - [x] Add Tibber widget, shared main/mobile settings and demo data.

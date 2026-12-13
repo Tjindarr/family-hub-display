@@ -200,7 +200,7 @@ volumes:
             ["📷 Camera Grid", "Grid of HA camera snapshots with periodic refresh + fullscreen", "Cameras, columns, aspect ratio, refresh seconds"],
             ["📦 Parcel", "Undelivered packages from the HA parcel integration", "Sensor entity"],
             ["🔌 Power Flow", "Live power for Shelly/smart-plug devices with sparklines + 24h chart", "Devices, unit, sparkline window, 24h chart"],
-            ["Tibber", "Direct current price and daily usage/cost bar chart", "Home, 2–30 days back, chart height, demo data"],
+            ["Tibber", "Optional current price, monthly totals, daily usage bars and cost line", "Home, 2–30 days back, show current price, chart height, demo data"],
           ]}
         />
       </>
@@ -434,7 +434,7 @@ volumes:
     title: "Tibber — Direct Prices & Daily Usage",
     content: (
       <>
-        <P>Connect directly to Tibber for the current quarter-hour price and daily electricity consumption in kWh with Tibber-reported cost. The grouped bars use labeled left (kWh) and right (currency) axes, with totals for the selected period.</P>
+        <P>Connect directly to Tibber for the optional current quarter-hour price and daily electricity consumption in kWh with Tibber-reported cost. Consumption is shown as bars on the left (kWh) axis and cost as a line on the right (currency) axis. Use Show current price to hide or display the price.</P>
         <H4>Unraid setup</H4>
         <Ul>
           <li>Create a personal access token at <a href="https://developer.tibber.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">Tibber Developer</a> with home, price and consumption access.</li>
@@ -443,7 +443,7 @@ volumes:
           <li>Open Settings → Widgets → Tibber. Add a widget, load your homes, select one, enter 2–30 days back, and save.</li>
           <li>For mobile, mirror a main widget or add an independent one under Mobile-only Tibber.</li>
         </Ul>
-        <P>The chart shows complete calendar days before today in your home's time zone. Missing or delayed readings stay blank, and partial totals are labeled. Costs are Tibber energy costs, not the full electricity bill; historical costs are never estimated from the current price.</P>
+        <P>The chart shows complete calendar days before today in your home's time zone. The top-right summary shows this calendar month's consumed kWh and cost, regardless of the chart range, and resets on the 1st. It includes available readings through today; Tibber may delay today's usage. Missing readings stay blank, and partial monthly totals are labeled. Costs are Tibber energy costs, not the full electricity bill; historical costs are never estimated from the current price.</P>
         <P>Live data requires the updated Docker server. The preview and the optional Demo data switch use clearly labeled sample data. Data refreshes every five minutes. This uses Tibber's developer GraphQL API because its newer device Data API does not document household daily-cost history.</P>
       </>
     ),

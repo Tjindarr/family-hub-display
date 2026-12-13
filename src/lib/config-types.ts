@@ -328,6 +328,7 @@ export interface TibberWidgetConfig {
   homeId: string;
   days: number;
   chartHeight?: number;
+  showCurrentPrice?: boolean;
   demoMode?: boolean;
 }
 

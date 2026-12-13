@@ -229,7 +229,7 @@ app.get("/api/tibber/homes/:homeId/data", async (req, res) => {
         currentSubscription { priceInfo(resolution: QUARTER_HOURLY) { current { total currency startsAt } } }
         consumption(resolution: DAILY, last: $last) { nodes { from to consumption consumptionUnit cost currency } }
       } }
-    }`, { last: days + 1 }, `data:${days}`);
+    }`, { last: 32 }, "data:month-and-history");
     const home = (viewer.homes || []).find((h) => h.id === homeId);
     if (!home) return res.status(404).json({ error: "This Tibber home is unavailable to your token." });
     res.json(home);
