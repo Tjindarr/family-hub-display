@@ -49,6 +49,10 @@ export default function TibberWidgetsEditor({ widgets, onChange, dashboardToken 
         </fieldset>)}
       </div>
       <p className="text-[11px] text-muted-foreground">Clear a color to use the theme default.</p>
+      <div className="flex gap-3 flex-wrap items-center">
+        <label className="text-xs">Day/month font size (px)<Input aria-label="Tibber day/month font size" type="number" min={8} max={32} className="h-7 w-24 text-xs mt-1" placeholder="Default" value={widget.dateFontSize ?? ""} onChange={(e) => update(index, { dateFontSize: e.target.value === "" ? undefined : Math.min(32, Math.max(8, Number(e.target.value) || 10)) })} /></label>
+        <label className="text-xs flex items-center gap-2"><Switch aria-label="Tibber bold day/month labels" checked={!!widget.dateBold} onCheckedChange={(dateBold) => update(index, { dateBold })} />Bold day/month labels</label>
+      </div>
       <p className="text-[11px] text-muted-foreground">Daily usage bars and a cost line show complete days before today. The top-right summary always covers this calendar month, resetting on the 1st. Delayed readings stay blank.</p>
     </div>)}
     <Button size="sm" variant="outline" onClick={() => onChange([...widgets, { id: `tb_${Date.now()}`, label: "Tibber", homeId: "", days: 7, chartHeight: 150 }])}><Icon icon="mdi:plus" className="w-4 h-4 mr-1" />Add Tibber widget</Button>

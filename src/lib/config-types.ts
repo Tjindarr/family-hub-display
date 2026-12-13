@@ -333,6 +333,8 @@ export interface TibberWidgetConfig {
   consumptionColor?: string;
   costColor?: string;
   monthCostColor?: string;
+  dateFontSize?: number;
+  dateBold?: boolean;
   demoMode?: boolean;
 }
 

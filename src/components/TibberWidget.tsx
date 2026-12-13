@@ -12,6 +12,7 @@ export default function TibberWidget({ config, dashboardToken, demoMode = false,
   const fs = fontSizes || { label: 10, heading: 12, body: 14, value: 18 };
   const consumptionColor = config.consumptionColor || "hsl(var(--primary))";
   const costColor = config.costColor || "hsl(var(--muted-foreground))";
+  const dateFontSize = config.dateFontSize || fs.label;
   const query = useQuery({
     queryKey: ["tibber-data", config.homeId, days, dashboardToken],
     queryFn: async ({ signal }) => normalizeTibberHome(await tibberRequest(`homes/${encodeURIComponent(config.homeId)}/data?days=${days}`, dashboardToken, signal), days),
@@ -28,12 +29,10 @@ export default function TibberWidget({ config, dashboardToken, demoMode = false,
       {query.isLoading && !demo && <p role="status" className="p-2 text-muted-foreground">Loading Tibber data…</p>}
       {data && <>
         <div className="flex shrink-0 items-start justify-between gap-2 px-1 mb-1">
-          {config.showCurrentPrice !== false && <div className="shrink-0">
-            <div className="text-muted-foreground">Current price</div>
+          {config.showCurrentPrice !== false && <div className="shrink-0" aria-label="Current price">
             <div className="font-mono font-semibold text-primary" style={{ fontSize: `clamp(12px, 5cqw, ${fs.value}px)`, color: config.currentPriceColor }}>{format(data.currentPrice, 3)} <span style={{ fontSize: fs.label }}>{data.currency}/kWh</span></div>
           </div>}
-          <div className="text-right ml-auto min-w-0">
-            <div className="text-muted-foreground truncate" title={`This month (${data.month})${monthTotals?.incomplete ? " · partial data" : ""}`}>This month ({data.month}){monthTotals?.incomplete ? " · partial data" : ""}</div>
+          <div className="text-right ml-auto min-w-0" aria-label={`This month (${data.month})${monthTotals?.incomplete ? " · partial data" : ""}`} title={`This month (${data.month})${monthTotals?.incomplete ? " · partial data" : ""}`}>
             <div className="font-mono flex flex-wrap justify-end gap-x-1" style={{ fontSize: `clamp(10px, 4cqw, ${fs.body}px)` }}><span className="whitespace-nowrap">{format(monthTotals?.consumption, 1)} kWh</span><span className="whitespace-nowrap" style={{ color: config.monthCostColor }}>· {format(monthTotals?.cost)} {data.currency}</span></div>
           </div>
         </div>
@@ -45,7 +44,7 @@ export default function TibberWidget({ config, dashboardToken, demoMode = false,
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={data.days} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
               <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
-              <XAxis dataKey="date" tickFormatter={(date) => `${date.slice(8, 10)}/${date.slice(5, 7)}`} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: fs.label }} axisLine={false} tickLine={false} minTickGap={12} height={20} />
+              <XAxis dataKey="date" tickFormatter={(date) => `${date.slice(8, 10)}/${date.slice(5, 7)}`} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: dateFontSize, fontWeight: config.dateBold ? 700 : 400 }} axisLine={false} tickLine={false} minTickGap={12} height={Math.max(20, dateFontSize + 10)} />
               <YAxis yAxisId="usage" width={32} tick={{ fill: consumptionColor, fontSize: fs.label }} axisLine={false} tickLine={false} />
               <YAxis yAxisId="cost" orientation="right" width={32} tick={{ fill: costColor, fontSize: fs.label }} axisLine={false} tickLine={false} />
               <Tooltip cursor={{ fill: "hsl(var(--muted) / 0.3)" }} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6, fontSize: fs.label }} labelFormatter={(date) => String(date)} formatter={(value: number, name: string) => [format(value), name]} />
