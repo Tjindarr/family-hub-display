@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Icon } from "@iconify/react";
 import { ComposedChart, Bar, Line, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { TibberWidgetConfig } from "@/lib/config";
 import type { ResolvedFontSizes } from "@/lib/fontSizes";
@@ -18,17 +17,12 @@ export default function TibberWidget({ config, dashboardToken, demoMode = false,
     staleTime: 5 * 60_000, refetchInterval: 5 * 60_000, retry: false,
   });
   const data = demo ? demoTibberData(days) : query.data;
-  const totals = data ? tibberTotals(data.days) : null;
   const monthTotals = data ? tibberTotals(data.monthDays) : null;
   const format = (v: number | null | undefined, digits = 2) => v == null ? "—" : v.toLocaleString("sv-SE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const error = !config.homeId && !demo ? "Select a Tibber home in widget settings." : !dashboardToken && !demo ? "Save your Home Assistant connection first to authorize direct Tibber requests." : query.error?.message;
   return (
     <section aria-label={config.label || "Tibber"} data-testid={`tibber-${config.id}`} className="widget-card h-full flex flex-col min-h-0 p-1" style={{ fontSize: fs.label }}>
-      <div className="flex items-center gap-2 text-muted-foreground mb-1">
-        <Icon icon="mdi:lightning-bolt" className="w-4 h-4 text-primary" />
-        <span className="uppercase tracking-wider font-medium">{config.label || "Tibber"}</span>
-        {demo && <span className="ml-auto text-primary">Demo data</span>}
-      </div>
+      {demo && <div className="text-right text-primary mb-1">Demo data</div>}
       {error && <p role="alert" className="text-muted-foreground p-2">{error}</p>}
       {query.isLoading && !demo && <p role="status" className="p-2 text-muted-foreground">Loading Tibber data…</p>}
       {data && <>
@@ -56,12 +50,6 @@ export default function TibberWidget({ config, dashboardToken, demoMode = false,
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-        <div className="flex items-center justify-center gap-3 text-muted-foreground mt-1">
-          <span className="text-primary">■ Usage (kWh), left axis</span><span>━ Cost ({data.currency}), right axis</span>
-        </div>
-        <p className="text-muted-foreground mt-1">{data.homeName} · Tibber energy cost, not your full electricity bill.</p>
-        <p className="text-muted-foreground">Monthly totals reset on the 1st and include available readings through today; Tibber may delay today's usage.</p>
-        {(totals?.incomplete || monthTotals?.incomplete) && <p className="text-muted-foreground">Missing readings are left blank; totals include available readings only.</p>}
       </>}
     </section>
   );
