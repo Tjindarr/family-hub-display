@@ -26,6 +26,7 @@ import ActionWidget from "@/components/ActionWidget";
 import CameraGridWidget from "@/components/CameraGridWidget";
 import ParcelWidget from "@/components/ParcelWidget";
 import PowerFlowWidget from "@/components/PowerFlowWidget";
+import TibberWidget from "@/components/TibberWidget";
 import EnergyFlowWidget from "@/components/EnergyFlowWidget";
 import WallpaperBackground from "@/components/WallpaperBackground";
 import CalendarWidget from "@/components/CalendarWidget";
@@ -107,6 +108,7 @@ export default function MobilePage() {
     rssFeeds: [...(config.rssFeeds || []), ...mobileDash.rssFeeds],
     vehicles: [...(config.vehicles || []), ...mobileDash.vehicles],
     parcelWidgets: [...(config.parcelWidgets || []), ...(mobileDash.parcelWidgets || [])],
+    tibberWidgets: [...(config.tibberWidgets || []), ...(mobileDash.tibberWidgets || [])],
     powerFlows: [...(config.powerFlows || []), ...((mobileDash as any).powerFlows || [])],
     energyFlows: [...(config.energyFlows || []), ...((mobileDash as any).energyFlows || [])],
     personEntities: [...(config.personEntities || []), ...(mobileDash.personEntities || [])],
@@ -272,6 +274,10 @@ export default function MobilePage() {
       const pCfg = (viewConfig.parcelWidgets || []).find((p) => p.id === pid);
       if (!pCfg) return null;
       return <ParcelWidget config={pCfg} getState={getCachedState} onStateChange={onStateChange} fontSizes={widgetFs} />;
+    }
+    if (id.startsWith("tibber_")) {
+      const cfg = (viewConfig.tibberWidgets || []).find((w) => `tibber_${w.id}` === id);
+      return cfg ? <TibberWidget config={cfg} dashboardToken={config.haToken} fontSizes={widgetFs} /> : null;
     }
     if (id.startsWith("power_")) {
       const pid = id.replace("power_", "");

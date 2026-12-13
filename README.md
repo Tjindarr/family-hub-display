@@ -588,6 +588,24 @@ Live power consumption widget designed for Shelly / smart-plug fleets. Shows per
 
 ---
 
+### Tibber — Direct Prices, Usage & Cost
+
+The **Tibber** widget connects directly to Tibber, without Home Assistant sensors. Turn **Show current price** on or off to display the current quarter-hour electricity price. The chart shows daily consumption (kWh) as **bars** and Tibber-reported daily cost as a **line**, with separate, labeled axes. Choose **2–30 complete days before today**, chart height, and an optional demo-data mode. The top-right summary always shows **this calendar month's consumed kWh and cost**, independently of the chart range, and resets on the **1st** in your home's time zone. Monthly totals include available readings through today; delayed or missing readings remain unknown and partial totals are labeled.
+
+**Unraid setup:**
+
+1. Sign in at [Tibber Developer](https://developer.tibber.com) and create a personal access token with access to your homes, prices, and consumption.
+2. Update your HomeDash container to a version containing this widget. Edit the container in Unraid and add a **Variable** named `TIBBER_API_TOKEN`, with the token as its value. Apply the change/restart the container. Keep this variable private; do not put the token into the widget's home ID or exported configuration.
+3. Save the existing Home Assistant connection in HomeDash first. Its configured token authorizes the dashboard's requests to the Tibber proxy; the actual energy data is fetched from Tibber, not Home Assistant.
+4. In **Settings → Widgets → Tibber**, add a widget, click **Load Tibber homes**, select a home, choose the days back, and save. A home ID can also be entered manually.
+5. Mirror that widget from the **Mobile** tab, or create an independent instance under **Mobile-only Tibber** with the same settings.
+
+This uses [Tibber's GraphQL API](https://developer.tibber.com/docs/reference), which provides household consumption and daily costs. The newer [Data API](https://data-api.tibber.com/docs/) focuses on devices and prices and does not document the household daily-cost history needed here. Requests are cached for five minutes and the Tibber token stays on the Docker server. The frontend-only preview shows mock data; live requests require the updated Docker server and your token.
+
+**Cost caveat:** The daily cost line and monthly totals use Tibber's reported `cost`, not today's price multiplied by historical usage. This is energy cost, not a complete electricity bill including all network/fixed charges. Recent readings may be delayed by Tibber; unavailable prices or daily readings are shown as missing, not zero.
+
+---
+
 ## 📱 Mobile Dashboard (`/mobile`)
 
 A standalone PWA route optimized for phones, completely independent from the main dashboard.

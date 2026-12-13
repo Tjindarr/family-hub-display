@@ -322,6 +322,20 @@ export interface ParcelWidgetConfig {
   entityId: string;
 }
 
+export interface TibberWidgetConfig {
+  id: string;
+  label: string;
+  homeId: string;
+  days: number;
+  chartHeight?: number;
+  showCurrentPrice?: boolean;
+  currentPriceColor?: string;
+  consumptionColor?: string;
+  costColor?: string;
+  monthCostColor?: string;
+  demoMode?: boolean;
+}
+
 export interface PowerFlowDeviceConfig {
   entityId: string;        // power sensor in W
   label: string;
@@ -429,6 +443,7 @@ export interface MobileDashboardConfig {
   vehicles: VehicleConfig[];
   parcelWidgets?: ParcelWidgetConfig[];
   powerFlows?: PowerFlowConfig[];
+  tibberWidgets?: TibberWidgetConfig[];
   energyFlows?: EnergyFlowConfig[];
   personEntities?: PersonEntityConfig[];
   temperatureEntities?: TemperatureEntityConfig[];
@@ -587,6 +602,7 @@ export interface DashboardConfig {
   cameraGrids: CameraGridConfig[];
   parcelWidgets?: ParcelWidgetConfig[];
   powerFlows?: PowerFlowConfig[];
+  tibberWidgets?: TibberWidgetConfig[];
   energyFlows?: EnergyFlowConfig[];
   mobileLayout: MobileLayoutConfig;
   mobileDashboard?: MobileDashboardConfig;

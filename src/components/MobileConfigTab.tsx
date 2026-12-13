@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import TibberWidgetsEditor from "@/components/TibberWidgetsEditor";
 import IconPicker from "@/components/IconPicker";
 import ColorPicker from "@/components/ColorPicker";
 import EntityAutocomplete from "@/components/EntityAutocomplete";
@@ -383,6 +384,7 @@ export function MobileDashboardEditor({
   value.cameraGrids.forEach((g) => { mobileLabels[`cameragrid_${g.id}`] = `📱 ${g.label || g.id}`; });
   value.rssFeeds.forEach((g) => { mobileLabels[`rss_${g.id}`] = `📱 ${g.label || g.id}`; });
   value.vehicles.forEach((g) => { mobileLabels[`vehicle_${g.id}`] = `📱 ${g.name || g.id}`; });
+  (value.tibberWidgets || []).forEach((w) => { mobileLabels[`tibber_${w.id}`] = `📱 ${w.label || "Tibber"}`; });
   (value.parcelWidgets || []).forEach((g) => { mobileLabels[`parcel_${g.id}`] = `📱 ${g.label || g.id}`; });
   ((value as any).powerFlows || []).forEach((g: PowerFlowConfig) => { mobileLabels[`power_${g.id}`] = `📱 ${g.label || g.id}`; });
   ((value as any).energyFlows || []).forEach((g: any) => { mobileLabels[`energy_${g.id}`] = `📱 ${g.label || g.id}`; });
@@ -524,6 +526,14 @@ export function MobileDashboardEditor({
 
       <MobileBlock title="Mobile-only Parcels">
         <MobileParcelList value={value.parcelWidgets || []} onChange={(v) => upd(autoAppend(value, { parcelWidgets: v }, "parcel_", value.parcelWidgets || []))} config={config} />
+      </MobileBlock>
+
+      <MobileBlock title="Mobile-only Tibber">
+        <TibberWidgetsEditor widgets={value.tibberWidgets || []} onChange={(v) => {
+          const removed = new Set((value.tibberWidgets || []).filter((w) => !v.some((next) => next.id === w.id)).map((w) => `tibber_${w.id}`));
+          const patch = autoAppend(value, { tibberWidgets: v }, "tibber_", value.tibberWidgets || []);
+          upd({ ...patch, widgetOrder: (patch.widgetOrder || value.widgetOrder || []).filter((id) => !removed.has(id)) });
+        }} dashboardToken={config.haToken} />
       </MobileBlock>
 
       <MobileBlock title="Mobile-only Power Flow">
