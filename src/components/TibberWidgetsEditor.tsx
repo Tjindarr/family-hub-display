@@ -42,13 +42,23 @@ export default function TibberWidgetsEditor({ widgets, onChange, dashboardToken 
           ["currentPriceColor", "Current price color"],
           ["consumptionColor", "Usage bars color"],
           ["costColor", "Cost line color"],
-          ["monthCostColor", "This month cost color"],
+          ["monthCostColor", "Monthly totals color"],
         ] as const).map(([field, label]) => <fieldset key={field} className="min-w-0">
           <legend className="text-xs text-muted-foreground mb-1">{label}</legend>
           <ColorPicker value={widget[field] || ""} placeholder="Theme default" onChange={(color) => update(index, { [field]: color || undefined })} />
         </fieldset>)}
       </div>
-      <p className="text-[11px] text-muted-foreground">Clear a color to use the theme default.</p>
+      <p className="text-[11px] text-muted-foreground">Clear a color to use the theme default. Monthly totals match the current price color when left blank.</p>
+      <div className="flex gap-3 flex-wrap">
+        {([
+          ["currentPriceFontSize", "Current price font size"],
+          ["monthFontSize", "Monthly totals font size"],
+        ] as const).map(([field, label]) => <label key={field} className="text-xs">{label} (px)<Input aria-label={`Tibber ${label.toLowerCase()}`} type="number" min={8} max={48} className="h-7 w-24 text-xs mt-1" placeholder="Default" value={widget[field] ?? ""} onChange={(e) => update(index, { [field]: e.target.value === "" ? undefined : Math.min(48, Math.max(8, Number(e.target.value) || 18)) })} /></label>)}
+      </div>
+      <div className="flex gap-3 flex-wrap items-center">
+        <label className="text-xs">Day/month font size (px)<Input aria-label="Tibber day/month font size" type="number" min={8} max={32} className="h-7 w-24 text-xs mt-1" placeholder="Default" value={widget.dateFontSize ?? ""} onChange={(e) => update(index, { dateFontSize: e.target.value === "" ? undefined : Math.min(32, Math.max(8, Number(e.target.value) || 10)) })} /></label>
+        <label className="text-xs flex items-center gap-2"><Switch aria-label="Tibber bold day/month labels" checked={!!widget.dateBold} onCheckedChange={(dateBold) => update(index, { dateBold })} />Bold day/month labels</label>
+      </div>
       <p className="text-[11px] text-muted-foreground">Daily usage bars and a cost line show complete days before today. The top-right summary always covers this calendar month, resetting on the 1st. Delayed readings stay blank.</p>
     </div>)}
     <Button size="sm" variant="outline" onClick={() => onChange([...widgets, { id: `tb_${Date.now()}`, label: "Tibber", homeId: "", days: 7, chartHeight: 150 }])}><Icon icon="mdi:plus" className="w-4 h-4 mr-1" />Add Tibber widget</Button>
