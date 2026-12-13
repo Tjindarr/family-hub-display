@@ -3,6 +3,7 @@ import { Icon } from "@iconify/react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import ColorPicker from "@/components/ColorPicker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { TibberWidgetConfig } from "@/lib/config";
 import { clampTibberDays, tibberRequest } from "@/lib/tibber";
@@ -36,6 +37,18 @@ export default function TibberWidgetsEditor({ widgets, onChange, dashboardToken 
         <label className="text-xs flex items-center gap-2"><Switch aria-label="Tibber demo data" checked={!!widget.demoMode} onCheckedChange={(demoMode) => update(index, { demoMode })} />Demo data</label>
         <label className="text-xs flex items-center gap-2"><Switch aria-label="Show Tibber current price" checked={widget.showCurrentPrice !== false} onCheckedChange={(showCurrentPrice) => update(index, { showCurrentPrice })} />Show current price</label>
       </div>
+      <div className="grid grid-cols-2 gap-2">
+        {([
+          ["currentPriceColor", "Current price color"],
+          ["consumptionColor", "Usage bars color"],
+          ["costColor", "Cost line color"],
+          ["monthCostColor", "This month cost color"],
+        ] as const).map(([field, label]) => <fieldset key={field} className="min-w-0">
+          <legend className="text-xs text-muted-foreground mb-1">{label}</legend>
+          <ColorPicker value={widget[field] || ""} placeholder="Theme default" onChange={(color) => update(index, { [field]: color || undefined })} />
+        </fieldset>)}
+      </div>
+      <p className="text-[11px] text-muted-foreground">Clear a color to use the theme default.</p>
       <p className="text-[11px] text-muted-foreground">Daily usage bars and a cost line show complete days before today. The top-right summary always covers this calendar month, resetting on the 1st. Delayed readings stay blank.</p>
     </div>)}
     <Button size="sm" variant="outline" onClick={() => onChange([...widgets, { id: `tb_${Date.now()}`, label: "Tibber", homeId: "", days: 7, chartHeight: 150 }])}><Icon icon="mdi:plus" className="w-4 h-4 mr-1" />Add Tibber widget</Button>

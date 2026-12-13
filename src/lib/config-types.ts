@@ -329,6 +329,10 @@ export interface TibberWidgetConfig {
   days: number;
   chartHeight?: number;
   showCurrentPrice?: boolean;
+  currentPriceColor?: string;
+  consumptionColor?: string;
+  costColor?: string;
+  monthCostColor?: string;
   demoMode?: boolean;
 }
 
