@@ -449,6 +449,28 @@ volumes:
     ),
   },
   {
+    id: "agent-access",
+    icon: "🤖",
+    title: "Agent Access (MCP)",
+    content: (
+      <>
+        <P>AI agents that support the Model Context Protocol (such as Claude or ChatGPT) can connect to HomeDash and work with your chores, electricity data, sensor values, photos list and dashboard settings. Device control is not included; use Home Assistant for that.</P>
+        <H4>Unraid setup</H4>
+        <Ul>
+          <li>Update your HomeDash container, add a private container variable named <Code>MCP_API_TOKEN</Code> with a long secret of your choice (at least 16 characters) and restart it. Without it, agent access is completely off.</li>
+          <li>Optional: add <Code>MCP_READ_ONLY</Code> set to <Code>true</Code> so agents can only read.</li>
+          <li>In your agent, add a remote MCP server at <Code>http://your-server:port/mcp</Code> with the header <Code>Authorization: Bearer your-key</Code>.</li>
+        </Ul>
+        <H4>What agents can do</H4>
+        <Ul>
+          <li><strong>Read</strong> — Home Assistant states, Tibber price and daily usage/cost, kids' points, streaks and badges, chores and history, rewards and claims, grades, items waiting for approval, gallery photos, dashboard settings.</li>
+          <li><strong>Change</strong> — kids, chores and rewards; complete, undo and approve chores; approve or reject submissions and grade submissions; record grades; claim rewards; chore settings; dashboard settings (backed up first); send a test notification.</li>
+        </Ul>
+        <P>Stored credentials such as the Home Assistant and Tibber tokens are never shown to agents and cannot be changed by them. For agents outside your home network, publish only the <Code>/mcp</Code> path and exclude it from any browser sign-in page, because agents sign in with the access key instead.</P>
+      </>
+    ),
+  },
+  {
     id: "wallpaper",
     icon: "🖼️",
     title: "Wallpaper Background",

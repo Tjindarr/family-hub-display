@@ -175,6 +175,7 @@ The built-in Express server (port 80 in Docker) provides:
 | `/api/push/subscribe` | POST | Register push notification subscription |
 | `/api/push/unsubscribe` | POST | Remove push notification subscription |
 | `/api/push/test` | POST | Send a test push notification |
+| `/mcp` | POST | Agent access (MCP, Streamable HTTP); off unless `MCP_API_TOKEN` is set |
 
 ### Configuration Persistence
 
@@ -907,6 +908,29 @@ Uses the same timezone setting as daily reminders.
 |---|---|
 | `/data/vapid-keys.json` | Auto-generated VAPID key pair for push encryption |
 | `/data/push-subscriptions.json` | Active push subscriptions |
+
+---
+
+## 🤖 Agent Access (MCP)
+
+AI agents that speak the Model Context Protocol (Claude, ChatGPT, and others) can connect to HomeDash and work with everything it holds. Device control is deliberately left out; use Home Assistant for that.
+
+**Setup (Unraid / Docker):**
+
+1. Update the container to a version that includes agent access.
+2. Add a container **Variable** named `MCP_API_TOKEN` with a long random value of your choice (at least 16 characters). Keep it private. Without this variable agent access is completely off.
+3. Optional: add `MCP_READ_ONLY` = `true` to expose only the read tools.
+4. In your agent, add a remote MCP server (Streamable HTTP) at `http://<your-server>:<port>/mcp` and send the header `Authorization: Bearer <your MCP_API_TOKEN>`.
+
+**What agents can read:** Home Assistant entity states, Tibber price and daily usage/cost with month-to-date totals, the chore system (kids, points, streaks, badges, chores, history, rewards and claims, grades, items waiting for approval), gallery photo list, and dashboard settings.
+
+**What agents can change:** kids, chores and rewards; mark chores done, undo or approve them; approve or reject kid submissions and grade submissions; record grades; claim rewards; chore settings; dashboard settings (a backup is made first); send a test notification. These use the same rules as the Parent and Kids pages.
+
+**Safety:**
+
+- Every request needs the access key. The Home Assistant token, Tibber token and other stored credentials are never returned and cannot be changed through agent tools.
+- Deleting things is marked as destructive, so well-behaved agents ask you first.
+- For agents outside your home network, publish only the `/mcp` path (for example through a Cloudflare Tunnel) and exclude it from any browser sign-in page such as Cloudflare Access, since agents authenticate with the access key instead. The rest of the dashboard API has no key of its own and should stay on your local network.
 
 ---
 
