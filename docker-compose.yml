@@ -6,6 +6,10 @@ services:
       - "3000:80"
     volumes:
       - config-data:/data
+    # Optional: uncomment to let AI agents connect at /mcp (see README, Agent Access)
+    # environment:
+    #   MCP_API_TOKEN: "choose-a-long-secret"
+    #   MCP_READ_ONLY: "false"
     restart: unless-stopped
 
 volumes:

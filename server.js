@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const webpush = require("web-push");
 const http = require("http");
 const WebSocket = require("ws");
+const { createMcpHandler, kidPoints } = require("./mcp-server.cjs");
 
 const app = express();
 const PORT = 80;
@@ -223,18 +224,22 @@ app.get("/api/tibber/homes/:homeId/data", async (req, res) => {
     return res.status(400).json({ error: "Choose a valid Tibber home ID and between 2 and 30 days." });
   }
   try {
-    const viewer = await queryTibber(`query HomeDashEnergy($last: Int!) {
+    const home = (await fetchTibberHomeData()).find((h) => h.id === homeId);
+    if (!home) return res.status(404).json({ error: "This Tibber home is unavailable to your token." });
+    res.json(home);
+  } catch (err) { res.status(502).json({ error: err.name === "TimeoutError" ? "Tibber took too long to respond. Try again." : err.message }); }
+});
+
+async function fetchTibberHomeData() {
+  const viewer = await queryTibber(`query HomeDashEnergy($last: Int!) {
       viewer { homes {
         id appNickname timeZone address { address1 }
         currentSubscription { priceInfo(resolution: QUARTER_HOURLY) { current { total currency startsAt } } }
         consumption(resolution: DAILY, last: $last) { nodes { from to consumption consumptionUnit cost currency } }
       } }
     }`, { last: 32 }, "data:month-and-history");
-    const home = (viewer.homes || []).find((h) => h.id === homeId);
-    if (!home) return res.status(404).json({ error: "This Tibber home is unavailable to your token." });
-    res.json(home);
-  } catch (err) { res.status(502).json({ error: err.name === "TimeoutError" ? "Tibber took too long to respond. Try again." : err.message }); }
-});
+  return viewer.homes || [];
+}
 
 // --- Config API ---
 app.get("/api/config", (_req, res) => {
@@ -286,28 +291,30 @@ app.post("/api/config/backups/restore/:filename", (req, res) => {
 // --- Photos API ---
 
 // List all photos
+function listGalleryPhotos() {
+  const files = fs.readdirSync(PHOTOS_DIR).filter((f) => {
+    const ext = path.extname(f).toLowerCase();
+    if (![".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg"].includes(ext)) return false;
+    // Exclude chore proof photos and wallpapers from the gallery widget
+    if (f.startsWith("chore_")) return false;
+    if (f.startsWith("wallpaper_")) return false;
+    return true;
+  });
+  return files.map((f) => {
+    const stats = fs.statSync(path.join(PHOTOS_DIR, f));
+    return {
+      filename: f,
+      url: `/api/photos/file/${encodeURIComponent(f)}`,
+      thumbUrl: `/api/photos/thumb/${encodeURIComponent(f)}`,
+      sizeBytes: stats.size,
+      createdAt: stats.birthtimeMs || stats.ctimeMs,
+    };
+  });
+}
+
 app.get("/api/photos", (_req, res) => {
   try {
-    const files = fs.readdirSync(PHOTOS_DIR).filter((f) => {
-      const ext = path.extname(f).toLowerCase();
-      if (![".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg"].includes(ext)) return false;
-      // Exclude chore proof photos and wallpapers from the gallery widget
-      if (f.startsWith("chore_")) return false;
-      if (f.startsWith("wallpaper_")) return false;
-      return true;
-
-    });
-    const photos = files.map((f) => {
-      const stats = fs.statSync(path.join(PHOTOS_DIR, f));
-      return {
-        filename: f,
-        url: `/api/photos/file/${encodeURIComponent(f)}`,
-        thumbUrl: `/api/photos/thumb/${encodeURIComponent(f)}`,
-        sizeBytes: stats.size,
-        createdAt: stats.birthtimeMs || stats.ctimeMs,
-      };
-    });
-    res.json(photos);
+    res.json(listGalleryPhotos());
   } catch (err) {
     res.status(500).json({ error: "Failed to list photos" });
   }
@@ -436,15 +443,31 @@ app.get("/api/rss", async (req, res) => {
   }
 });
 
+// ── Shared routes: the web app and MCP agent tools run the same handlers ──
+const sharedRoutes = new Map();
+function route(method, routePath, handler) {
+  sharedRoutes.set(`${method} ${routePath}`, handler);
+  app[method](routePath, handler);
+}
+function callRoute(method, routePath, { params = {}, body = {} } = {}) {
+  const handler = sharedRoutes.get(`${method} ${routePath}`);
+  if (!handler) return Promise.resolve({ status: 404, body: { error: "Unknown action" } });
+  return new Promise((resolve, reject) => {
+    let status = 200;
+    const res = { status(code) { status = code; return res; }, json(payload) { resolve({ status, body: payload }); return res; }, set() { return res; } };
+    try { Promise.resolve(handler({ params, body, query: {}, headers: {} }, res)).catch(reject); } catch (err) { reject(err); }
+  });
+}
+
 // --- Chores API ---
 
 // Get all chores data
-app.get("/api/chores", (_req, res) => {
+route("get", "/api/chores", (_req, res) => {
   res.json(readChores());
 });
 
 // --- Kids CRUD ---
-app.post("/api/chores/kids", (req, res) => {
+route("post", "/api/chores/kids", (req, res) => {
   const data = readChores();
   const kid = { id: uid(), ...req.body };
   data.kids.push(kid);
@@ -452,7 +475,7 @@ app.post("/api/chores/kids", (req, res) => {
   res.json(kid);
 });
 
-app.put("/api/chores/kids/:id", (req, res) => {
+route("put", "/api/chores/kids/:id", (req, res) => {
   const data = readChores();
   const idx = data.kids.findIndex((k) => k.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "Kid not found" });
@@ -461,7 +484,7 @@ app.put("/api/chores/kids/:id", (req, res) => {
   res.json(data.kids[idx]);
 });
 
-app.delete("/api/chores/kids/:id", (req, res) => {
+route("delete", "/api/chores/kids/:id", (req, res) => {
   const data = readChores();
   data.kids = data.kids.filter((k) => k.id !== req.params.id);
   writeChores(data);
@@ -469,7 +492,7 @@ app.delete("/api/chores/kids/:id", (req, res) => {
 });
 
 // --- Chores CRUD ---
-app.post("/api/chores/chores", (req, res) => {
+route("post", "/api/chores/chores", (req, res) => {
   const data = readChores();
   const chore = { id: uid(), createdAt: new Date().toISOString(), ...req.body };
   data.chores.push(chore);
@@ -489,7 +512,7 @@ app.post("/api/chores/chores", (req, res) => {
   res.json(chore);
 });
 
-app.put("/api/chores/chores/:id", (req, res) => {
+route("put", "/api/chores/chores/:id", (req, res) => {
   const data = readChores();
   const idx = data.chores.findIndex((c) => c.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "Chore not found" });
@@ -498,7 +521,7 @@ app.put("/api/chores/chores/:id", (req, res) => {
   res.json(data.chores[idx]);
 });
 
-app.delete("/api/chores/chores/:id", (req, res) => {
+route("delete", "/api/chores/chores/:id", (req, res) => {
   const data = readChores();
   data.chores = data.chores.filter((c) => c.id !== req.params.id);
   writeChores(data);
@@ -506,7 +529,7 @@ app.delete("/api/chores/chores/:id", (req, res) => {
 });
 
 // --- Chore Logs ---
-app.post("/api/chores/logs", (req, res) => {
+route("post", "/api/chores/logs", (req, res) => {
   const data = readChores();
   data.settings = data.settings || {};
 
@@ -617,7 +640,7 @@ app.post("/api/chores/logs", (req, res) => {
   res.json(log);
 });
 
-app.put("/api/chores/logs/:id/undo", (req, res) => {
+route("put", "/api/chores/logs/:id/undo", (req, res) => {
   const data = readChores();
   const log = data.logs.find((l) => l.id === req.params.id);
   if (!log) return res.status(404).json({ error: "Log not found" });
@@ -626,7 +649,7 @@ app.put("/api/chores/logs/:id/undo", (req, res) => {
   res.json(log);
 });
 
-app.delete("/api/chores/logs/:id", (req, res) => {
+route("delete", "/api/chores/logs/:id", (req, res) => {
   const data = readChores();
   const idx = data.logs.findIndex((l) => l.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "Log not found" });
@@ -635,7 +658,7 @@ app.delete("/api/chores/logs/:id", (req, res) => {
   res.json({ ok: true });
 });
 
-app.put("/api/chores/logs/:id/approve", (req, res) => {
+route("put", "/api/chores/logs/:id/approve", (req, res) => {
   const data = readChores();
   const log = data.logs.find((l) => l.id === req.params.id);
   if (!log) return res.status(404).json({ error: "Log not found" });
@@ -646,7 +669,7 @@ app.put("/api/chores/logs/:id/approve", (req, res) => {
 });
 
 // --- Rewards ---
-app.post("/api/chores/rewards", (req, res) => {
+route("post", "/api/chores/rewards", (req, res) => {
   const data = readChores();
   const reward = { id: uid(), ...req.body };
   data.rewards = data.rewards || [];
@@ -655,7 +678,7 @@ app.post("/api/chores/rewards", (req, res) => {
   res.json(reward);
 });
 
-app.put("/api/chores/rewards/:id", (req, res) => {
+route("put", "/api/chores/rewards/:id", (req, res) => {
   const data = readChores();
   data.rewards = data.rewards || [];
   const idx = data.rewards.findIndex((r) => r.id === req.params.id);
@@ -665,30 +688,21 @@ app.put("/api/chores/rewards/:id", (req, res) => {
   res.json(data.rewards[idx]);
 });
 
-app.delete("/api/chores/rewards/:id", (req, res) => {
+route("delete", "/api/chores/rewards/:id", (req, res) => {
   const data = readChores();
   data.rewards = (data.rewards || []).filter((r) => r.id !== req.params.id);
   writeChores(data);
   res.json({ success: true });
 });
 
-app.post("/api/chores/rewards/claim", (req, res) => {
+route("post", "/api/chores/rewards/claim", (req, res) => {
   const data = readChores();
   const reward = (data.rewards || []).find((r) => r.id === req.body.rewardId);
   if (!reward) return res.status(404).json({ error: "Reward not found" });
 
-  // Check points (chore points + grade points)
-  const choreMap = {};
-  (data.chores || []).forEach((c) => { choreMap[c.id] = c; });
-  const kidLogs = data.logs.filter((l) => l.kidId === req.body.kidId && !l.undoneAt);
-  const chorePoints = kidLogs.reduce((s, l) => s + (choreMap[l.choreId]?.points || 0), 0);
-  const gradePoints = (data.grades || []).filter((g) => g.kidId === req.body.kidId).reduce((s, g) => s + (g.pointsAwarded || 0), 0);
-  const totalPoints = chorePoints + gradePoints;
+  // Same points rules as the app: bonuses, early bonus, submission points and grades
   data.rewardClaims = data.rewardClaims || [];
-  const rewardMap = {};
-  (data.rewards || []).forEach((r) => { rewardMap[r.id] = r; });
-  const spentPoints = data.rewardClaims.filter((c) => c.kidId === req.body.kidId).reduce((s, c) => s + (rewardMap[c.rewardId]?.pointsCost || 0), 0);
-  const available = totalPoints - spentPoints;
+  const available = kidPoints(data, req.body.kidId).available;
 
   if (available < reward.pointsCost) return res.status(400).json({ error: "Not enough points" });
 
@@ -710,7 +724,7 @@ app.post("/api/chores/rewards/claim", (req, res) => {
 });
 
 // --- Settings ---
-app.put("/api/chores/settings", (req, res) => {
+route("put", "/api/chores/settings", (req, res) => {
   const data = readChores();
   data.settings = { ...(data.settings || {}), ...req.body };
   writeChores(data);
@@ -721,7 +735,7 @@ app.put("/api/chores/settings", (req, res) => {
 
 
 // --- Chore Submissions ---
-app.post("/api/chores/submissions", (req, res) => {
+route("post", "/api/chores/submissions", (req, res) => {
   const data = readChores();
   data.submissions = data.submissions || [];
   const submission = {
@@ -750,7 +764,7 @@ app.post("/api/chores/submissions", (req, res) => {
   res.json(submission);
 });
 
-app.put("/api/chores/submissions/:id/approve", (req, res) => {
+route("put", "/api/chores/submissions/:id/approve", (req, res) => {
   const data = readChores();
   data.submissions = data.submissions || [];
   const sub = data.submissions.find((s) => s.id === req.params.id);
@@ -787,7 +801,7 @@ app.put("/api/chores/submissions/:id/approve", (req, res) => {
   res.json(sub);
 });
 
-app.put("/api/chores/submissions/:id/reject", (req, res) => {
+route("put", "/api/chores/submissions/:id/reject", (req, res) => {
   const data = readChores();
   data.submissions = data.submissions || [];
   const sub = data.submissions.find((s) => s.id === req.params.id);
@@ -810,7 +824,7 @@ app.put("/api/chores/submissions/:id/reject", (req, res) => {
 
 
 // --- Grades API ---
-app.post("/api/chores/grades", (req, res) => {
+route("post", "/api/chores/grades", (req, res) => {
   const data = readChores();
   data.grades = data.grades || [];
   const grade = {
@@ -888,7 +902,7 @@ app.post("/api/chores/grades", (req, res) => {
   res.json(grade);
 });
 
-app.put("/api/chores/grades/:id", (req, res) => {
+route("put", "/api/chores/grades/:id", (req, res) => {
   const data = readChores();
   data.grades = data.grades || [];
   const idx = data.grades.findIndex((g) => g.id === req.params.id);
@@ -898,7 +912,7 @@ app.put("/api/chores/grades/:id", (req, res) => {
   res.json(data.grades[idx]);
 });
 
-app.delete("/api/chores/grades/:id", (req, res) => {
+route("delete", "/api/chores/grades/:id", (req, res) => {
   const data = readChores();
   data.grades = (data.grades || []).filter((g) => g.id !== req.params.id);
   // Also remove associated virtual chore and log
@@ -910,7 +924,7 @@ app.delete("/api/chores/grades/:id", (req, res) => {
 });
 
 // --- Grade Submissions API ---
-app.post("/api/chores/grade-submissions", (req, res) => {
+route("post", "/api/chores/grade-submissions", (req, res) => {
   const data = readChores();
   data.gradeSubmissions = data.gradeSubmissions || [];
   const sub = {
@@ -940,7 +954,7 @@ app.post("/api/chores/grade-submissions", (req, res) => {
   res.json(sub);
 });
 
-app.put("/api/chores/grade-submissions/:id/approve", (req, res) => {
+route("put", "/api/chores/grade-submissions/:id/approve", (req, res) => {
   const data = readChores();
   data.gradeSubmissions = data.gradeSubmissions || [];
   const sub = data.gradeSubmissions.find((s) => s.id === req.params.id);
@@ -1023,7 +1037,7 @@ app.put("/api/chores/grade-submissions/:id/approve", (req, res) => {
   res.json(sub);
 });
 
-app.put("/api/chores/grade-submissions/:id/reject", (req, res) => {
+route("put", "/api/chores/grade-submissions/:id/reject", (req, res) => {
   const data = readChores();
   data.gradeSubmissions = data.gradeSubmissions || [];
   const sub = data.gradeSubmissions.find((s) => s.id === req.params.id);
@@ -1067,7 +1081,7 @@ app.post("/api/push/unsubscribe", (req, res) => {
   res.json({ success: true });
 });
 
-app.post("/api/push/test", (req, res) => {
+route("post", "/api/push/test", (req, res) => {
   const { role } = req.body;
   sendPush(role || "parent", {
     title: "🔔 Test Notification",
@@ -1231,6 +1245,20 @@ setInterval(() => {
     haWs.send(JSON.stringify({ id: haCmdId++, type: "ping" }));
   }
 }, 30000);
+
+// ── MCP: agent access (off unless MCP_API_TOKEN is set; own key, never returns stored credentials) ──
+app.all("/mcp", createMcpHandler(() => ({
+  callRoute,
+  readChores,
+  readConfig: () => JSON.parse(fs.readFileSync(CONFIG_PATH, "utf-8")),
+  writeConfig: (next) => { createConfigBackup(); fs.writeFileSync(CONFIG_PATH, JSON.stringify(next, null, 2)); },
+  getHAStates: () => ({ connected: haWsConnected, states: Array.from(haStatesCache.values()) }),
+  getTibberHomes: () => {
+    if (!process.env.TIBBER_API_TOKEN) throw new Error("Tibber is not set up: add TIBBER_API_TOKEN to the container.");
+    return fetchTibberHomeData();
+  },
+  listPhotos: listGalleryPhotos,
+}), process.env));
 
 // ── HA REST Proxy (must be before static/SPA fallback) ──
 app.all("/api/ha/*", async (req, res) => {
