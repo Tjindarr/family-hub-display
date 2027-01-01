@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import TibberWidgetsEditor from "@/components/TibberWidgetsEditor";
+import TibberOverviewsEditor from "@/components/TibberOverviewsEditor";
 import IconPicker from "@/components/IconPicker";
 import ColorPicker from "@/components/ColorPicker";
 import EntityAutocomplete from "@/components/EntityAutocomplete";
@@ -386,6 +387,7 @@ export function MobileDashboardEditor({
   value.rssFeeds.forEach((g) => { mobileLabels[`rss_${g.id}`] = `📱 ${g.label || g.id}`; });
   value.vehicles.forEach((g) => { mobileLabels[`vehicle_${g.id}`] = `📱 ${g.name || g.id}`; });
   (value.tibberWidgets || []).forEach((w) => { mobileLabels[`tibber_${w.id}`] = `📱 ${w.label || "Tibber"}`; });
+  (value.tibberOverviews || []).forEach((w) => { mobileLabels[`tibberoverview_${w.id}`] = `📱 ${w.label || "Tibber Overview"}`; });
   (value.parcelWidgets || []).forEach((g) => { mobileLabels[`parcel_${g.id}`] = `📱 ${g.label || g.id}`; });
   ((value as any).powerFlows || []).forEach((g: PowerFlowConfig) => { mobileLabels[`power_${g.id}`] = `📱 ${g.label || g.id}`; });
   ((value as any).energyFlows || []).forEach((g: any) => { mobileLabels[`energy_${g.id}`] = `📱 ${g.label || g.id}`; });
@@ -537,6 +539,14 @@ export function MobileDashboardEditor({
         <TibberWidgetsEditor widgets={value.tibberWidgets || []} onChange={(v) => {
           const removed = new Set((value.tibberWidgets || []).filter((w) => !v.some((next) => next.id === w.id)).map((w) => `tibber_${w.id}`));
           const patch = autoAppend(value, { tibberWidgets: v }, "tibber_", value.tibberWidgets || []);
+          upd({ ...patch, widgetOrder: (patch.widgetOrder || value.widgetOrder || []).filter((id) => !removed.has(id)) });
+        }} />
+      </MobileBlock>
+
+      <MobileBlock title="Mobile-only Tibber Overview">
+        <TibberOverviewsEditor config={config} widgets={value.tibberOverviews || []} onChange={(v) => {
+          const removed = new Set((value.tibberOverviews || []).filter((w) => !v.some((next) => next.id === w.id)).map((w) => `tibberoverview_${w.id}`));
+          const patch = autoAppend(value, { tibberOverviews: v }, "tibberoverview_", value.tibberOverviews || []);
           upd({ ...patch, widgetOrder: (patch.widgetOrder || value.widgetOrder || []).filter((id) => !removed.has(id)) });
         }} />
       </MobileBlock>

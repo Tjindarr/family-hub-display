@@ -201,6 +201,7 @@ volumes:
             ["📦 Parcel", "Undelivered packages from the HA parcel integration", "Sensor entity"],
             ["🔌 Power Flow", "Live power for Shelly/smart-plug devices with sparklines + 24h chart", "Devices, unit, sparkline window, 24h chart"],
             ["Tibber", "Optional current price, monthly totals, daily usage bars and cost line", "Home, 2–30 days back, show current price, chart height, demo data"],
+            ["Tibber Overview", "Prices ahead, cheapest time, today, hourly and monthly usage, optional live Pulse, solar export and battery", "Home, sections and their order, Pulse, battery sensors, colors"],
           ]}
         />
       </>
@@ -443,6 +444,14 @@ volumes:
           <li>For mobile, mirror a main widget or add an independent one under Mobile-only Tibber.</li>
         </Ul>
         <P>The chart shows complete calendar days before today in your home's time zone. The top-right summary shows this calendar month's consumed kWh and cost, regardless of the chart range, and resets on the 1st. It includes available readings through today; Tibber may delay today's usage. Missing readings stay blank, and partial monthly totals are labeled. Costs are Tibber energy costs, not the full electricity bill; historical costs are never estimated from the current price.</P>
+        <H4>Tibber Overview</H4>
+        <P>A second widget, made for the mobile dashboard, that uses the same token. Switch sections on or off and reorder them: price now, prices today and tomorrow, cheapest time (1–6 hours ahead), today, usage per hour, this month, last 12 months, live power, solar export, battery and home details.</P>
+        <Ul>
+          <li><strong>Tibber Pulse</strong> is optional. With it on, Today, Live power and Solar export use live figures. If the Pulse is offline those parts say "Live readings unavailable" and everything else keeps working.</li>
+          <li><strong>Solar export</strong> shows what your meter sends to the grid, not what your panels produce in total.</li>
+          <li><strong>Battery</strong> reads two Home Assistant sensors, because Tibber's access token has no battery information.</li>
+          <li>Add it under Settings → Widgets → Tibber Overview, or Mobile → Mobile-only Tibber Overview.</li>
+        </Ul>
         <P>Live data requires the updated Docker server. The preview and the optional Demo data switch use clearly labeled sample data. Data refreshes every five minutes. This uses Tibber's developer GraphQL API because its newer device Data API does not document household daily-cost history.</P>
       </>
     ),
