@@ -8,18 +8,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { TibberWidgetConfig } from "@/lib/config";
 import { clampTibberDays, tibberRequest } from "@/lib/tibber";
 
-export default function TibberWidgetsEditor({ widgets, onChange, dashboardToken }: {
-  widgets: TibberWidgetConfig[]; onChange: (widgets: TibberWidgetConfig[]) => void; dashboardToken: string;
+export default function TibberWidgetsEditor({ widgets, onChange }: {
+  widgets: TibberWidgetConfig[]; onChange: (widgets: TibberWidgetConfig[]) => void;
 }) {
   const homes = useQuery<{ id: string; name: string }[]>({
-    queryKey: ["tibber-homes", dashboardToken],
-    queryFn: ({ signal }) => tibberRequest("homes", dashboardToken, signal),
+    queryKey: ["tibber-homes"],
+    queryFn: ({ signal }) => tibberRequest("homes", signal),
     enabled: false, retry: false,
   });
   const update = (index: number, patch: Partial<TibberWidgetConfig>) => onChange(widgets.map((w, i) => i === index ? { ...w, ...patch } : w));
   return <div className="space-y-2">
-    <p className="text-xs text-muted-foreground">Direct Tibber prices and daily usage/cost. On Unraid, add the container variable <code>TIBBER_API_TOKEN</code> with your personal access token from <a href="https://developer.tibber.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">Tibber Developer</a>, then restart the container. Never paste the token into a home ID or shared settings. Save your Home Assistant connection first; it authorizes access to this server.</p>
-    <Button size="sm" variant="outline" disabled={!dashboardToken || homes.isFetching} onClick={() => homes.refetch()}>Load Tibber homes</Button>
+    <p className="text-xs text-muted-foreground">Direct Tibber prices and daily usage/cost. On Unraid, add the container variable <code>TIBBER_API_TOKEN</code> with your personal access token from <a href="https://developer.tibber.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">Tibber Developer</a>, then restart the container. Never paste the token into a home ID or shared settings.</p>
+    <Button size="sm" variant="outline" disabled={homes.isFetching} onClick={() => homes.refetch()}>Load Tibber homes</Button>
     {homes.error && <p role="alert" className="text-xs text-muted-foreground">{homes.error.message}</p>}
     {widgets.map((widget, index) => <div key={widget.id} className="space-y-2 p-2 rounded bg-muted/30 border border-border/40">
       <div className="flex items-center gap-2">

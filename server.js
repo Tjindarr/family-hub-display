@@ -6,6 +6,7 @@ const webpush = require("web-push");
 const http = require("http");
 const WebSocket = require("ws");
 const { createMcpHandler, kidPoints } = require("./mcp-server.cjs");
+const { createAccess } = require("./access.cjs");
 
 const app = express();
 const PORT = 80;
@@ -162,19 +163,20 @@ async function sendPush(targetRole, payload, targetKidId) {
 // JSON body parsing
 app.use(express.json({ limit: "50mb" }));
 
-// ── Tibber API (server-only personal token; authenticated dashboard callers) ──
+// ── Access protection (on when HOMEDASH_OWNER_PASSWORD is set): every /api request is checked here ──
+const access = createAccess({
+  filePath: "/data/access.json",
+  kidExists: (kidId) => (readChores().kids || []).some((k) => k.id === kidId),
+});
+app.use(access.guard);
+access.mount(app);
+if (access.status().misconfigured) console.warn("[ACCESS] HOMEDASH_OWNER_PASSWORD must be at least 12 characters; nobody can sign in until it is.");
+else console.log(`[ACCESS] Access protection is ${access.status().enabled ? "on" : "off (set HOMEDASH_OWNER_PASSWORD to turn it on)"}`);
+
+// ── Tibber API (server-only personal token; callers are checked by the access guard) ──
 const tibberCache = new Map();
 const tibberPending = new Map();
 function authorizeTibber(req, res) {
-  const { haToken } = getHAConfig();
-  const supplied = req.headers.authorization || "";
-  const expected = haToken ? `Bearer ${haToken}` : "";
-  const suppliedBytes = Buffer.from(supplied);
-  const expectedBytes = Buffer.from(expected);
-  if (!expected || suppliedBytes.length !== expectedBytes.length || !crypto.timingSafeEqual(suppliedBytes, expectedBytes)) {
-    res.status(401).json({ error: "Save your Home Assistant connection, then reload the dashboard to authorize Tibber access." });
-    return false;
-  }
   if (!process.env.TIBBER_API_TOKEN) {
     res.status(503).json({ error: "Add TIBBER_API_TOKEN as a private Unraid container variable and restart HomeDash." });
     return false;
@@ -242,22 +244,53 @@ async function fetchTibberHomeData() {
 }
 
 // --- Config API ---
+// The saved Home Assistant token stays in the container: browsers only learn whether one is configured.
+function publicConfig(config) {
+  return { ...config, haToken: "", haTokenConfigured: !!config.haToken };
+}
+function readStoredConfig() {
+  try { return JSON.parse(fs.readFileSync(CONFIG_PATH, "utf-8")) || {}; } catch { return {}; }
+}
+
 app.get("/api/config", (_req, res) => {
-  try {
-    const data = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf-8"));
-    res.json(data);
-  } catch {
-    res.json({});
-  }
+  res.set("Cache-Control", "no-store").json(publicConfig(readStoredConfig()));
 });
 
 app.put("/api/config", (req, res) => {
   try {
+    const stored = readStoredConfig();
+    const { haTokenConfigured, ...next } = req.body || {};
+    // An empty token means "keep the saved one"; only a newly typed token replaces it
+    if (!next.haToken) next.haToken = stored.haToken || "";
     createConfigBackup();
-    fs.writeFileSync(CONFIG_PATH, JSON.stringify(req.body, null, 2));
-    res.json(req.body);
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify(next, null, 2));
+    res.json(publicConfig(next));
   } catch (err) {
     res.status(500).json({ error: "Failed to save config" });
+  }
+});
+
+// Parents adjust chore reminders without access to the rest of the dashboard settings
+app.put("/api/config/chore-reminders", (req, res) => {
+  try {
+    const stored = readStoredConfig();
+    const body = req.body || {};
+    const hour = (value, fallback) => (Number.isInteger(value) && value >= 0 && value <= 23 ? value : fallback);
+    const current = stored.choreReminderConfig || {};
+    const next = {
+      ...current,
+      enabled: !!body.enabled,
+      weekdayHour: hour(body.weekdayHour, current.weekdayHour ?? 16),
+      weekendHour: hour(body.weekendHour, current.weekendHour ?? 10),
+      streakReminderHour: hour(body.streakReminderHour, current.streakReminderHour ?? 18),
+      streakReminderEnabled: !!body.streakReminderEnabled,
+      maxChoresInNotification: Math.max(1, Math.min(10, Number(body.maxChoresInNotification) || 3)),
+      timezone: typeof body.timezone === "string" ? body.timezone.slice(0, 64) : current.timezone,
+    };
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify({ ...stored, choreReminderConfig: next }, null, 2));
+    res.json(next);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to save reminder settings" });
   }
 });
 
@@ -644,6 +677,7 @@ route("put", "/api/chores/logs/:id/undo", (req, res) => {
   const data = readChores();
   const log = data.logs.find((l) => l.id === req.params.id);
   if (!log) return res.status(404).json({ error: "Log not found" });
+  if (req.actor && req.actor.role === "kid" && log.kidId !== req.actor.kidId) return res.status(403).json({ error: "This device can only undo its own chores." });
   log.undoneAt = new Date().toISOString();
   writeChores(data);
   res.json(log);
@@ -1468,9 +1502,20 @@ function scheduleDailyReminder() {
 
 // ── Start Server with WebSocket support ──
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server, path: "/ws" });
+const wss = new WebSocket.Server({
+  server, path: "/ws",
+  verifyClient: (info, done) => (access.allowUpgrade(info.req) ? done(true) : done(false, 401, "Sign in to continue")),
+});
 
-wss.on("connection", (ws) => {
+// Drop live connections whose sign-in or device link has been revoked
+setInterval(() => {
+  for (const client of browserClients) {
+    if (client.hdRequest && !access.allowUpgrade(client.hdRequest)) client.close(4401, "Signed out");
+  }
+}, 60_000);
+
+wss.on("connection", (ws, req) => {
+  ws.hdRequest = req;
   browserClients.add(ws);
   console.log(`[WS Relay] Browser connected (${browserClients.size} total)`);
 

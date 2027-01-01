@@ -439,12 +439,37 @@ volumes:
         <Ul>
           <li>Create a personal access token at <a href="https://developer.tibber.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">Tibber Developer</a> with home, price and consumption access.</li>
           <li>Update your HomeDash container, add a private container variable named <Code>TIBBER_API_TOKEN</Code> in Unraid and restart it. Never put the token in your widget settings or exported configuration.</li>
-          <li>Save your existing Home Assistant connection first. Its token authorizes the dashboard's Tibber requests, but the energy data comes directly from Tibber.</li>
           <li>Open Settings → Widgets → Tibber. Add a widget, load your homes, select one, enter 2–30 days back, and save.</li>
           <li>For mobile, mirror a main widget or add an independent one under Mobile-only Tibber.</li>
         </Ul>
         <P>The chart shows complete calendar days before today in your home's time zone. The top-right summary shows this calendar month's consumed kWh and cost, regardless of the chart range, and resets on the 1st. It includes available readings through today; Tibber may delay today's usage. Missing readings stay blank, and partial monthly totals are labeled. Costs are Tibber energy costs, not the full electricity bill; historical costs are never estimated from the current price.</P>
         <P>Live data requires the updated Docker server. The preview and the optional Demo data switch use clearly labeled sample data. Data refreshes every five minutes. This uses Tibber's developer GraphQL API because its newer device Data API does not document household daily-cost history.</P>
+      </>
+    ),
+  },
+  {
+    id: "access-protection",
+    icon: "🔐",
+    title: "Access Protection",
+    content: (
+      <>
+        <P>Limit who can see and change HomeDash. It is off until you set an owner password, so updating an existing install changes nothing by itself.</P>
+        <H4>Who can do what</H4>
+        <Ul>
+          <li><strong>Owner</strong> — everything: settings, connections, people and devices.</li>
+          <li><strong>Parent</strong> — chores, approvals, rewards, grades and the dashboards with quick actions. No settings or connections.</li>
+          <li><strong>Kid device</strong> — linked to one child; only that child's chores, submissions and reward claims.</li>
+          <li><strong>Wall display</strong> — shows the dashboard; no settings, chore management or device control.</li>
+        </Ul>
+        <H4>Unraid setup</H4>
+        <Ul>
+          <li>Update your HomeDash container, add a private container variable named <Code>HOMEDASH_OWNER_PASSWORD</Code> (at least 12 characters) and restart it.</li>
+          <li>Open HomeDash and sign in with the name <Code>owner</Code> and that password.</li>
+          <li>Open Settings → Access. Add parents (each gets a one-time starting password to replace at first sign-in).</li>
+          <li>Under Linked devices, create a link code for a kid device or wall display. On that device choose <strong>Link this device</strong> and type the code. It works once, within 10 minutes, and the device stays linked until you remove it.</li>
+          <li>Parents can link kid devices too: Parent page → Settings → Kid devices.</li>
+        </Ul>
+        <P>The saved Home Assistant token is never sent to a browser; Settings → Connection only shows that one is configured. Sign-in attempts are limited to 5 per 15 minutes. If you forget the owner password, change the container variable. This is a household sign-in stored in the container, without email recovery, so keep HTTPS and any existing protection such as Cloudflare Access in front when you reach HomeDash from outside your home.</P>
       </>
     ),
   },

@@ -4,8 +4,8 @@ import type { TibberWidgetConfig } from "@/lib/config";
 import type { ResolvedFontSizes } from "@/lib/fontSizes";
 import { clampTibberDays, demoTibberData, normalizeTibberHome, tibberRequest, tibberTotals } from "@/lib/tibber";
 
-export default function TibberWidget({ config, dashboardToken, demoMode = false, fontSizes }: {
-  config: TibberWidgetConfig; dashboardToken: string; demoMode?: boolean; fontSizes?: ResolvedFontSizes;
+export default function TibberWidget({ config, demoMode = false, fontSizes }: {
+  config: TibberWidgetConfig; demoMode?: boolean; fontSizes?: ResolvedFontSizes;
 }) {
   const demo = demoMode || config.demoMode;
   const days = clampTibberDays(config.days);
@@ -18,15 +18,15 @@ export default function TibberWidget({ config, dashboardToken, demoMode = false,
   const monthStyle = { fontSize: config.monthFontSize ?? defaultValueSize, color: config.monthCostColor || config.currentPriceColor };
   const unitStyle = { fontSize: "max(8px, 0.6em)", fontWeight: 400 };
   const query = useQuery({
-    queryKey: ["tibber-data", config.homeId, days, dashboardToken],
-    queryFn: async ({ signal }) => normalizeTibberHome(await tibberRequest(`homes/${encodeURIComponent(config.homeId)}/data?days=${days}`, dashboardToken, signal), days),
-    enabled: !demo && !!config.homeId && !!dashboardToken,
+    queryKey: ["tibber-data", config.homeId, days],
+    queryFn: async ({ signal }) => normalizeTibberHome(await tibberRequest(`homes/${encodeURIComponent(config.homeId)}/data?days=${days}`, signal), days),
+    enabled: !demo && !!config.homeId,
     staleTime: 5 * 60_000, refetchInterval: 5 * 60_000, retry: false,
   });
   const data = demo ? demoTibberData(days) : query.data;
   const monthTotals = data ? tibberTotals(data.monthDays) : null;
   const format = (v: number | null | undefined, digits = 2) => v == null ? "—" : v.toLocaleString("sv-SE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  const error = !config.homeId && !demo ? "Select a Tibber home in widget settings." : !dashboardToken && !demo ? "Save your Home Assistant connection first to authorize direct Tibber requests." : query.error?.message;
+  const error = !config.homeId && !demo ? "Select a Tibber home in widget settings." : query.error?.message;
   return (
     <section aria-label={config.label || "Tibber"} data-testid={`tibber-${config.id}`} className="widget-card h-full flex flex-col min-h-0 min-w-0 overflow-hidden p-1" style={{ fontSize: fs.label, containerType: "inline-size" }}>
       {error && <p role="alert" className="text-muted-foreground p-2">{error}</p>}

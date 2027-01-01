@@ -7,7 +7,7 @@ RUN npm run build
 
 FROM node:20-alpine
 WORKDIR /app
-COPY server.js mcp-server.cjs ./
+COPY server.js mcp-server.cjs access.cjs ./
 RUN npm install express@4 web-push ws @modelcontextprotocol/sdk@1 zod@3
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

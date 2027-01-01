@@ -538,7 +538,7 @@ export function MobileDashboardEditor({
           const removed = new Set((value.tibberWidgets || []).filter((w) => !v.some((next) => next.id === w.id)).map((w) => `tibber_${w.id}`));
           const patch = autoAppend(value, { tibberWidgets: v }, "tibber_", value.tibberWidgets || []);
           upd({ ...patch, widgetOrder: (patch.widgetOrder || value.widgetOrder || []).filter((id) => !removed.has(id)) });
-        }} dashboardToken={config.haToken} />
+        }} />
       </MobileBlock>
 
       <MobileBlock title="Mobile-only Power Flow">

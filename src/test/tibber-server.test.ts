@@ -1,7 +1,6 @@
 // Exercise the existing Docker server's Tibber handlers without starting its HA/push schedulers.
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { timingSafeEqual } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
 function harness(token = "test-tibber-token") {
@@ -10,8 +9,7 @@ function harness(token = "test-tibber-token") {
   const source = readFileSync("server.js", "utf8").split("// ── Tibber API")[1].split("// --- Config API ---")[0];
   runInNewContext("// ── Tibber API" + source, {
     app: { get: (path: string, handler: Function) => routes.set(path, handler) },
-    getHAConfig: () => ({ haToken: "test-dashboard-token" }),
-    crypto: { timingSafeEqual }, Buffer, process: { env: { TIBBER_API_TOKEN: token } }, fetch,
+    Buffer, process: { env: { TIBBER_API_TOKEN: token } }, fetch,
     AbortSignal: { timeout: () => undefined },
   });
   async function call(path: string, options: any = {}) {
@@ -23,13 +21,6 @@ function harness(token = "test-tibber-token") {
 }
 
 describe("Docker Tibber API", () => {
-  it("rejects unauthenticated callers before contacting Tibber", async () => {
-    const { call, fetch } = harness();
-    const result = await call("/api/tibber/homes", { headers: {} });
-    expect(result.code).toBe(401);
-    expect(fetch).not.toHaveBeenCalled();
-    expect((await call("/api/tibber/homes", { headers: { authorization: "é".repeat(27) } })).code).toBe(401);
-  });
   it("explains missing server credentials without leaking data", async () => {
     const { call, fetch } = harness("");
     expect((await call("/api/tibber/homes")).code).toBe(503);

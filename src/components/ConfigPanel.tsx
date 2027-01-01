@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Icon } from "@iconify/react";
 import SettingsSections from "@/components/SettingsSections";
+import AccessSettings from "@/components/AccessSettings";
 import { Settings, X, Plus, Trash2, Save, GripVertical, Upload, Image, Download, ClipboardCopy, ClipboardPaste, ChevronDown, RotateCcw } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
@@ -252,7 +253,7 @@ function SettingsEditor({ config, onSave, onClose }: ConfigPanelProps & { onClos
     };
   }, []);
   const [settingsParams, setSettingsParams] = useSearchParams();
-  const settingsTab = ["connection", "general", "widgets", "mobile", "photos"].includes(settingsParams.get("settingsTab") || "") ? settingsParams.get("settingsTab")! : "general";
+  const settingsTab = ["connection", "general", "widgets", "mobile", "photos", "access"].includes(settingsParams.get("settingsTab") || "") ? settingsParams.get("settingsTab")! : "general";
   const setSettingsTab = (value: string) => setSettingsParams(previous => {
     const next = new URLSearchParams(previous);
     next.set("settingsTab", value);
@@ -619,6 +620,7 @@ function WidgetStyleControls({ style, onChange, fields }: {
                 ["mobile", "Mobile", "mdi:cellphone"],
                 ["photos", "Photos", "mdi:image-multiple-outline"],
                 ["connection", "Connection", "mdi:lan-connect"],
+                ["access", "Access", "mdi:shield-account-outline"],
               ].map(([value, label, icon]) => <TabsTrigger key={value} value={value} className="min-h-11 gap-2 md:justify-start text-xs md:text-sm data-[state=active]:text-primary data-[state=active]:bg-primary/10 data-[state=active]:shadow-none">
                 <Icon icon={icon} className="h-4 w-4 shrink-0" />{label}
               </TabsTrigger>)}
@@ -648,9 +650,13 @@ function WidgetStyleControls({ style, onChange, fields }: {
                   value={haToken}
                   onChange={(e) => setHaToken(e.target.value)}
                   type="password"
-                  placeholder="eyJ..."
+                  autoComplete="off"
+                  placeholder={config.haTokenConfigured ? "Configured — type a new token to replace it" : "eyJ..."}
                   className="mt-1 bg-muted border-border"
                 />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {config.haTokenConfigured ? "A token is saved in the container and is never shown here. Leave this empty to keep it." : "The token is stored in the container and is not sent back to browsers."}
+                </p>
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">Refresh Interval (seconds)</Label>
@@ -3104,7 +3110,7 @@ function WidgetStyleControls({ style, onChange, fields }: {
 
 
             <CollapsibleSection title="Tibber">
-              <TibberWidgetsEditor widgets={tibberWidgets} onChange={setTibberWidgets} dashboardToken={haToken} />
+              <TibberWidgetsEditor widgets={tibberWidgets} onChange={setTibberWidgets} />
             </CollapsibleSection>
 
             <CollapsibleSection
@@ -3241,6 +3247,11 @@ function WidgetStyleControls({ style, onChange, fields }: {
               <PhotoManager />
             </section>
 
+          </TabsContent>
+
+          {/* ===== ACCESS TAB ===== */}
+          <TabsContent value="access" className="space-y-6 mt-0">
+            <AccessSettings />
           </TabsContent>
 
           </div>

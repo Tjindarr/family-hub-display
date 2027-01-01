@@ -6,8 +6,9 @@ services:
       - "3000:80"
     volumes:
       - config-data:/data
-    # Optional: uncomment to let AI agents connect at /mcp (see README, Agent Access)
+    # Optional: uncomment to require sign-in (see README, Access Protection) or let AI agents connect at /mcp (Agent Access)
     # environment:
+    #   HOMEDASH_OWNER_PASSWORD: "at-least-12-characters"
     #   MCP_API_TOKEN: "choose-a-long-secret"
     #   MCP_READ_ONLY: "false"
     restart: unless-stopped

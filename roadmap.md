@@ -11,3 +11,6 @@
 - [x] Refresh main/mobile layout editor with focused controls, drag feedback and undo/redo; verify both views.
 
 - [x] Overhaul settings navigation, focused editors and phone usability; verify navigation and saving.
+
+- [x] Access protection: owner/parent sign-in, linked kid devices and wall displays, guarded endpoints, Access settings, docs and tests.
+- [ ] Verify access protection on the real Unraid container — waits on the owner updating the container and setting `HOMEDASH_OWNER_PASSWORD`.
