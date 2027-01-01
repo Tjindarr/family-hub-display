@@ -14,3 +14,5 @@
 - Handlers read who is acting from `req.actor` (absent when protection is off or for MCP calls), never from a submitted kid ID or role; page gates in `AccessGate` only mirror the server rules for UX.
 - `GET /api/config` never returns `haToken` (only `haTokenConfigured`), and a save with an empty token keeps the stored one, so no browser or cached copy holds the credential.
 - Access protection stays off unless `HOMEDASH_OWNER_PASSWORD` is set, so updates never lock out existing installs.
+- Build the Docker image only from the committed `bun.lock` (`bun install --frozen-lockfile`) with exactly pinned base images; the runtime stage installs nothing and runs the server bundled by `build:server`, so builds are repeatable.
+- List every package the server files `require` in `package.json` dependencies, never in a Dockerfile install line, so tests and the security scan cover what ships.

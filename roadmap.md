@@ -14,3 +14,6 @@
 
 - [x] Access protection: owner/parent sign-in, linked kid devices and wall displays, guarded endpoints, Access settings, docs and tests.
 - [ ] Verify access protection on the real Unraid container — waits on the owner updating the container and setting `HOMEDASH_OWNER_PASSWORD`.
+
+- [x] Safe updates: server packages locked, reproducible Docker build, security fixes, compatible updates, GitHub checks, docs.
+- [ ] Verify the new Docker image — waits on the GitHub build for `dev` and the owner updating the Unraid test container.

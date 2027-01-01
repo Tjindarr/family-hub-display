@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+.git
+.github
+.lovable
+.oj-cache
+bun.lockb
+package-lock.json
+*.tsbuildinfo
+*.log

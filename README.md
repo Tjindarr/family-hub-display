@@ -75,18 +75,31 @@ The easiest way to install on Unraid is via the bundled CA template.
 
 ### Manual / Development
 
-Requires **Node.js 18+**.
+Requires **[Bun](https://bun.sh) 1.4+** to install and build, and **Node.js 24** to run the server.
 
 ```bash
-npm install
-npm run dev          # development server (frontend only)
-npm run build        # production build
-node server.js       # production server (frontend + API)
+bun install --frozen-lockfile   # exactly the versions in bun.lock
+bun run dev                     # development server (frontend only)
+bun run test                    # test suite
+bun run build                   # production build of the dashboard
+bun run build:server            # packages server.js and its packages into dist-ssr/server.cjs
 ```
+
+### Updating Packages
+
+Every package, including the ones the server uses (`express`, `ws`, `web-push`, the MCP SDK, `zod`), is listed in `package.json` and locked in `bun.lock`. The Docker image is built only from that lockfile, so two builds of the same commit contain the same versions.
+
+```bash
+bun outdated                    # see what has newer versions
+bun update <package>            # update within the allowed range and refresh bun.lock
+bun run test && bun run build   # check before committing package.json and bun.lock together
+```
+
+Never add an install line to the `Dockerfile`; add the package to `package.json` instead.
 
 ### Building Your Own Image
 
-The repo includes a GitHub Actions workflow (`.github/workflows/docker-publish.yml`) that automatically builds and pushes to GHCR on every push to `main` and on version tags (`v1.2.3`). To build locally instead:
+The GitHub Actions workflow (`.github/workflows/docker-publish.yml`) runs the tests and builds the image on every push to `dev` and `main` and on pull requests to `main`. It publishes to GHCR only from `main` and version tags (`v1.2.3`). The image has a built-in health check. To build locally instead:
 
 ```bash
 docker build -t homedash .
