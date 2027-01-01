@@ -1,36 +1,27 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  DragEndEvent,
+  DndContext, DragOverlay, closestCenter, pointerWithin,
+  KeyboardSensor, PointerSensor, useDroppable, useSensor, useSensors,
+  type CollisionDetection, type DragEndEvent,
 } from "@dnd-kit/core";
-import {
-  arrayMove,
-  SortableContext,
-  useSortable,
-  rectSortingStrategy,
-} from "@dnd-kit/sortable";
+import { SortableContext, useSortable, sortableKeyboardCoordinates, rectSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Minus, Plus, Columns, Rows3, X, Pencil, Settings2 } from "lucide-react";
+import { Icon } from "@iconify/react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { DashboardConfig, WidgetLayout } from "@/lib/config";
+import { changeWidgetLayout, layoutHistoryReducer, moveLayoutWidget, type EditorLayout } from "@/lib/layout-editor";
 
-const WIDGET_GROUPS = ["", "A", "B", "C", "D", "E", "F", "G", "H"];
-
-interface LayoutSlice {
-  widgetOrder: string[];
-  widgetLayouts: Record<string, WidgetLayout>;
-  gridColumns: number;
-  rowColumns: Record<number, number>;
+const GROUPS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+interface LayoutSlice extends EditorLayout {
   rowHeights?: Record<number, number>;
   lockWidgetHeights?: boolean;
 }
-
 interface DashboardEditOverlayProps {
   allWidgetIds: string[];
   config: DashboardConfig;
@@ -41,507 +32,237 @@ interface DashboardEditOverlayProps {
   getRowSpan: (id: string) => number;
   gridColumns: number;
   isMobile: boolean;
-  /** Optional scoped slice (e.g. for /mobile dashboard). When provided, the overlay
-   *  reads/writes these values instead of the matching `config` fields. */
   slice?: LayoutSlice;
   label?: string;
 }
 
+const collisionDetection: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  const cards = hits.filter(hit => !String(hit.id).startsWith("row:"));
+  if (cards.length) return cards;
+  if (hits.length) return hits;
+  return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter(item => !String(item.id).startsWith("row:")) });
+};
 
-function SortableWidget({
-  id,
-  children,
-  colSpan,
-  rowNum,
-  rowSpan,
-  gridCols,
-  widgetGroup,
-  onColSpanChange,
-  onRowChange,
-  onRowSpanChange,
-  onWidgetGroupChange,
-}: {
-  id: string;
-  children: React.ReactNode;
-  colSpan: number;
-  rowNum: number;
-  rowSpan: number;
-  gridCols: number;
-  widgetGroup: string;
-  onColSpanChange: (delta: number) => void;
-  onRowChange: (delta: number) => void;
-  onRowSpanChange: (delta: number) => void;
-  onWidgetGroupChange: (group: string) => void;
-}) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    gridColumn: `span ${colSpan}`,
-    gridRow: rowSpan > 1 ? `span ${rowSpan}` : undefined,
-    opacity: isDragging ? 0.4 : 1,
-    position: "relative" as const,
-  };
-
+function LayoutRow({ row, columns, children, extra }: { row: number; columns: number; children: React.ReactNode; extra: boolean }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `row:${row}` });
   return (
-    <div ref={setNodeRef} style={style}>
-      {/* Edit overlay */}
-      <div className="absolute inset-0 z-10 border-2 border-dashed border-primary/50 rounded-lg bg-primary/5 pointer-events-none" />
-
-      {/* Top bar with controls */}
-      <div className="absolute top-0 left-0 right-0 z-20 flex items-center gap-1 p-1 bg-card/90 backdrop-blur-sm rounded-t-lg border-b border-primary/30">
-        {/* Drag handle */}
-        <button
-          {...attributes}
-          {...listeners}
-          className="p-1 cursor-grab active:cursor-grabbing text-primary hover:text-primary/80 touch-none"
-          title="Drag to reorder"
-        >
-          <GripVertical className="h-4 w-4" />
-        </button>
-
-        <span className="text-[10px] text-muted-foreground truncate flex-1 font-mono">
-          {id}
-        </span>
-
-        {/* Group selector */}
-        <div className="flex items-center gap-0.5">
-          <span className="text-[9px] text-muted-foreground">Grp</span>
-          <Select value={widgetGroup || "none"} onValueChange={(v) => onWidgetGroupChange(v === "none" ? "" : v)}>
-            <SelectTrigger className="h-5 w-12 bg-muted border-border text-[10px] px-1 py-0">
-              <SelectValue placeholder="—" />
-            </SelectTrigger>
-            <SelectContent>
-              {WIDGET_GROUPS.map((g) => (
-                <SelectItem key={g || "none"} value={g || "none"} className="text-xs">{g || "—"}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Col span controls */}
-        <div className="flex items-center gap-0.5 ml-1">
-          <Columns className="h-3 w-3 text-muted-foreground" />
-          <button
-            onClick={() => onColSpanChange(-1)}
-            disabled={colSpan <= 1}
-            className="p-0.5 rounded text-foreground hover:bg-secondary disabled:opacity-30 pointer-events-auto"
-          >
-            <Minus className="h-3 w-3" />
-          </button>
-          <span className="text-[10px] text-foreground w-3 text-center">{colSpan}</span>
-          <button
-            onClick={() => onColSpanChange(1)}
-            disabled={colSpan >= gridCols}
-            className="p-0.5 rounded text-foreground hover:bg-secondary disabled:opacity-30 pointer-events-auto"
-          >
-            <Plus className="h-3 w-3" />
-          </button>
-        </div>
-
-        {/* Row span controls */}
-        <div className="flex items-center gap-0.5 ml-1">
-          <Rows3 className="h-3 w-3 text-muted-foreground" />
-          <button
-            onClick={() => onRowSpanChange(-1)}
-            disabled={rowSpan <= 1}
-            className="p-0.5 rounded text-foreground hover:bg-secondary disabled:opacity-30 pointer-events-auto"
-          >
-            <Minus className="h-3 w-3" />
-          </button>
-          <span className="text-[10px] text-foreground w-3 text-center">{rowSpan}</span>
-          <button
-            onClick={() => onRowSpanChange(1)}
-            disabled={rowSpan >= 6}
-            className="p-0.5 rounded text-foreground hover:bg-secondary disabled:opacity-30 pointer-events-auto"
-          >
-            <Plus className="h-3 w-3" />
-          </button>
-        </div>
-
-        {/* Row number controls */}
-        <div className="flex items-center gap-0.5 ml-1 border-l border-border/50 pl-1">
-          <span className="text-[9px] text-muted-foreground">R</span>
-          <button
-            onClick={() => onRowChange(-1)}
-            disabled={rowNum <= 1}
-            className="p-0.5 rounded text-foreground hover:bg-secondary disabled:opacity-30 pointer-events-auto"
-          >
-            <Minus className="h-3 w-3" />
-          </button>
-          <span className="text-[10px] text-foreground w-3 text-center">{rowNum}</span>
-          <button
-            onClick={() => onRowChange(1)}
-            className="p-0.5 rounded text-foreground hover:bg-secondary disabled:opacity-30 pointer-events-auto"
-          >
-            <Plus className="h-3 w-3" />
-          </button>
-        </div>
+    <section ref={setNodeRef} aria-label={`Layout row ${row}`} className={`min-w-0 rounded-lg border p-1 transition-colors ${isOver ? "border-primary bg-primary/10" : "border-border/60"}`}>
+      <div className="flex items-center justify-between px-1 py-1 text-xs text-muted-foreground">
+        <span className="font-medium">Row {row}</span>
+        <span>{extra ? "Drop here to add a row" : `${columns} column${columns === 1 ? "" : "s"}`}</span>
       </div>
-
-      {/* Widget content (non-interactive in edit mode) */}
-      <div className="pointer-events-none select-none">
+      <div className="grid min-w-0" style={{ gap: "5px", gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, minHeight: extra ? 64 : 120 }}>
         {children}
+      </div>
+    </section>
+  );
+}
+
+function SortableWidget({ id, name, members, layout, columns, selected, onSelect, getName, renderWidget }: {
+  id: string; name: string; members: string[]; layout: WidgetLayout; columns: number;
+  selected: string | null; onSelect: (id: string) => void; getName: (id: string) => string;
+  renderWidget: (id: string) => React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver } = useSortable({ id });
+  const isSelected = members.includes(selected ?? "");
+  return (
+    <div ref={setNodeRef} data-testid={`layout-card-${id}`} className={`min-w-0 relative rounded-lg border bg-card overflow-hidden ${isSelected || isOver ? "border-primary ring-1 ring-primary/40" : "border-border"}`}
+      style={{ gridColumn: `span ${Math.min(layout.colSpan, columns)}`, gridRow: layout.rowSpan > 1 ? `span ${layout.rowSpan}` : undefined, transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.25 : 1 }}>
+      <div className="flex items-center border-b border-border bg-secondary/60">
+        <button ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Drag ${name}`} title="Drag to move. Or press Space, arrow keys, then Space."
+          className="flex h-10 w-10 shrink-0 items-center justify-center touch-none cursor-grab active:cursor-grabbing text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Icon icon="mdi:drag" className="h-5 w-5" />
+        </button>
+        <button onClick={() => onSelect(id)} aria-label={`Edit ${name}`} aria-pressed={isSelected}
+          className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2 pr-2 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span className="truncate font-medium">{name}</span>
+          <span className="shrink-0 text-muted-foreground">{layout.widgetGroup ? `Group ${layout.widgetGroup}` : `${layout.colSpan} × ${layout.rowSpan}`}</span>
+        </button>
+      </div>
+      <div className="flex flex-col" style={{ minHeight: 110 }}>
+        {members.map(member => (
+          <div key={member} className="relative flex-1 min-h-0">
+            {members.length > 1 && <button onClick={() => onSelect(member)} aria-label={`Select ${getName(member)} in group`} aria-pressed={selected === member}
+              className={`relative z-10 block w-full truncate px-2 py-1.5 text-left text-xs border-b border-border/50 ${selected === member ? "text-primary bg-primary/10" : "text-muted-foreground bg-secondary/30"}`}>
+              {getName(member)}
+            </button>}
+            <div className="pointer-events-none select-none p-1 overflow-hidden" aria-hidden="true">{renderWidget(member)}</div>
+            <button className="absolute inset-0 top-8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" tabIndex={-1} aria-label={`Select ${getName(member)} preview`} onClick={() => onSelect(member)} />
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-export default function DashboardEditOverlay({
-  allWidgetIds,
-  config,
-  onSave,
-  renderWidget,
-  getColSpan,
-  getRow,
-  getRowSpan,
-  gridColumns,
-  isMobile,
-  slice,
-  label,
-}: DashboardEditOverlayProps) {
-  const sourceOrder = slice?.widgetOrder ?? config.widgetOrder ?? [];
-  const sourceLayouts = slice?.widgetLayouts ?? config.widgetLayouts ?? {};
-  const sourceGridCols = slice?.gridColumns ?? config.gridColumns ?? 4;
-  const sourceRowCols = slice?.rowColumns ?? config.rowColumns ?? {};
-
-  const [editMode, setEditMode] = useState(false);
-  const [localOrder, setLocalOrder] = useState<string[]>(allWidgetIds);
-  const [localLayouts, setLocalLayouts] = useState<Record<string, WidgetLayout>>(sourceLayouts);
-  const [localGridColumns, setLocalGridColumns] = useState(sourceGridCols);
-  const [localRowColumns, setLocalRowColumns] = useState<Record<number, number>>(sourceRowCols);
-  const [showSettings, setShowSettings] = useState(false);
-
-  // Sync when allWidgetIds change
-  const currentKey = allWidgetIds.join(",");
-  const [lastKey, setLastKey] = useState(currentKey);
-  if (currentKey !== lastKey) {
-    setLocalOrder(allWidgetIds);
-    setLocalLayouts(sourceLayouts);
-    setLocalGridColumns(sourceGridCols);
-    setLocalRowColumns(sourceRowCols);
-    setLastKey(currentKey);
-  }
-
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
-  );
-
-  const effectiveGridCols = isMobile ? 1 : localGridColumns;
-
-  const getEffectiveColSpan = (id: string) => localLayouts[id]?.colSpan || getColSpan(id);
-  const getEffectiveRow = (id: string) => localLayouts[id]?.row || getRow(id);
-  const getEffectiveRowSpan = (id: string) => localLayouts[id]?.rowSpan || getRowSpan(id);
-  const getWidgetGroup = (id: string) => localLayouts[id]?.widgetGroup ?? sourceLayouts?.[id]?.widgetGroup ?? "";
-
-  // Build sortable items: use lead widget id for groups
-  const sortableItems = useMemo(() => {
-    const seenGroups = new Set<string>();
-    const items: string[] = [];
-    for (const id of localOrder) {
-      const groupId = getWidgetGroup(id);
-      if (groupId && seenGroups.has(groupId)) continue;
-      if (groupId) seenGroups.add(groupId);
-      items.push(id);
-    }
-    return items;
-  }, [localOrder, localLayouts]);
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (over && active.id !== over.id) {
-      setLocalOrder((prev) => {
-        const activeGroup = getWidgetGroup(active.id as string);
-
-        if (!activeGroup) {
-          const oldIndex = prev.indexOf(active.id as string);
-          const newIndex = prev.indexOf(over.id as string);
-          return arrayMove(prev, oldIndex, newIndex);
-        }
-
-        const groupIds = prev.filter((id) => getWidgetGroup(id) === activeGroup);
-        const without = prev.filter((id) => getWidgetGroup(id) !== activeGroup);
-        const overGroup = getWidgetGroup(over.id as string);
-        const overTarget = overGroup
-          ? without.indexOf(prev.find((id) => getWidgetGroup(id) === overGroup)!)
-          : without.indexOf(over.id as string);
-        const insertAt = overTarget >= 0 ? overTarget : without.length;
-        return [...without.slice(0, insertAt), ...groupIds, ...without.slice(insertAt)];
-      });
-    }
-  };
-
-  const updateLayout = (id: string, partial: Partial<WidgetLayout>) => {
-    setLocalLayouts((prev) => {
-      const current = prev[id] || { colSpan: getColSpan(id), row: getRow(id), rowSpan: getRowSpan(id) };
-      return { ...prev, [id]: { ...current, ...partial } };
-    });
-  };
-
-  const handleSave = () => {
-    onSave({
-      widgetOrder: localOrder,
-      widgetLayouts: localLayouts,
-      gridColumns: localGridColumns,
-      rowColumns: localRowColumns,
-    });
-    setEditMode(false);
-  };
-
-  const handleCancel = () => {
-    setLocalOrder(allWidgetIds);
-    setLocalLayouts(sourceLayouts);
-    setLocalGridColumns(sourceGridCols);
-    setLocalRowColumns(sourceRowCols);
-    setEditMode(false);
-  };
-
-
-  // Get used rows for per-row column overrides
-  const usedRows = useMemo(() => {
-    const rows = new Set<number>();
-    for (const id of localOrder) {
-      rows.add(getEffectiveRow(id));
-    }
-    return [...rows].sort((a, b) => a - b);
-  }, [localOrder, localLayouts]);
-
-  // Group by row for grid rendering
-  const rows = useMemo(() => {
-    const rowMap = new Map<number, string[]>();
-    for (const id of localOrder) {
-      const row = getEffectiveRow(id);
-      if (!rowMap.has(row)) rowMap.set(row, []);
-      rowMap.get(row)!.push(id);
-    }
-    return [...rowMap.entries()].sort((a, b) => a[0] - b[0]);
-  }, [localOrder, localLayouts]);
-
-  if (!editMode) {
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => setEditMode(true)}
-        className="gap-1.5 text-xs border-primary/30 text-primary hover:bg-primary/10"
-      >
-        <Pencil className="h-3.5 w-3.5" />
-        {label || "Edit Layout"}
-      </Button>
-    );
-  }
-
-
-  return (
-    <div className="fixed inset-0 z-40 bg-background overflow-auto" style={{ padding: "5px" }}>
-      {/* Floating toolbar */}
-      <div className="sticky top-0 left-0 right-0 z-50 flex flex-col items-center gap-2 pb-2 pt-1">
-        <div className="flex items-center gap-2 bg-card/95 backdrop-blur-sm border border-primary/30 rounded-lg px-4 py-2 shadow-lg">
-          <Pencil className="h-4 w-4 text-primary" />
-          <span className="text-sm font-medium text-foreground">Edit Mode</span>
-          <div className="h-4 w-px bg-border mx-1" />
-
-          {/* Grid columns selector */}
-          <div className="flex items-center gap-1.5">
-            <Label className="text-[10px] text-muted-foreground">Columns</Label>
-            <Select value={String(localGridColumns)} onValueChange={(v) => setLocalGridColumns(Number(v))}>
-              <SelectTrigger className="h-7 w-16 bg-muted border-border text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <SelectItem key={n} value={String(n)}>{n}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="h-4 w-px bg-border mx-1" />
-
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setShowSettings(!showSettings)}
-            className="text-xs gap-1"
-          >
-            <Settings2 className="h-3 w-3" />
-            {showSettings ? "Hide" : "Row Settings"}
-          </Button>
-
-          <div className="h-4 w-px bg-border mx-1" />
-
-          <Button size="sm" variant="ghost" onClick={handleCancel} className="text-xs gap-1">
-            <X className="h-3 w-3" /> Cancel
-          </Button>
-          <Button size="sm" onClick={handleSave} className="text-xs">
-            Save Layout
-          </Button>
-        </div>
-
-        {/* Row column overrides panel */}
-        {showSettings && (
-          <div className="bg-card/95 backdrop-blur-sm border border-primary/30 rounded-lg px-4 py-3 shadow-lg w-72">
-            <Label className="text-xs text-muted-foreground font-medium">Columns per Row (override)</Label>
-            <div className="mt-2 space-y-1.5">
-              {usedRows.map((row) => (
-                <div key={row} className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground w-14">Row {row}</span>
-                  <Select
-                    value={String(localRowColumns[row] || localGridColumns)}
-                    onValueChange={(v) => {
-                      const val = Number(v);
-                      setLocalRowColumns((prev) => {
-                        const next = { ...prev };
-                        if (val === localGridColumns) delete next[row];
-                        else next[row] = val;
-                        return next;
-                      });
-                    }}
-                  >
-                    <SelectTrigger className="flex-1 h-7 bg-muted border-border text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[1, 2, 3, 4, 5, 6].map((n) => (
-                        <SelectItem key={n} value={String(n)}>
-                          {n} col{n > 1 ? "s" : ""}{n === localGridColumns ? " (default)" : ""}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Edit grid */}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={sortableItems} strategy={rectSortingStrategy}>
-          <div className="grid" style={{ gap: "5px" }}>
-            {rows.map(([rowNum, widgetIds]) => {
-              const cols = isMobile ? 1 : (localRowColumns[rowNum] || effectiveGridCols);
-
-              // Build rendered items honoring groups
-              const rendered: { leadId: string; memberIds: string[]; span: number; rSpan: number }[] = [];
-              const seenGroups = new Set<string>();
-
-              for (const id of widgetIds) {
-                const groupId = getWidgetGroup(id);
-                if (groupId && seenGroups.has(groupId)) continue;
-                if (groupId) {
-                  seenGroups.add(groupId);
-                  const members = widgetIds.filter((wId) => getWidgetGroup(wId) === groupId);
-                  rendered.push({
-                    leadId: id,
-                    memberIds: members,
-                    span: getEffectiveColSpan(id),
-                    rSpan: getEffectiveRowSpan(id),
-                  });
-                } else {
-                  rendered.push({
-                    leadId: id,
-                    memberIds: [id],
-                    span: getEffectiveColSpan(id),
-                    rSpan: getEffectiveRowSpan(id),
-                  });
-                }
-              }
-
-              return (
-                <div
-                  key={rowNum}
-                  className="grid"
-                  style={{
-                    gap: "5px",
-                    gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-                    minHeight: "120px",
-                  }}
-                >
-                  {rendered.map(({ leadId, memberIds, span, rSpan }) => (
-                    <SortableWidget
-                      key={leadId}
-                      id={leadId}
-                      colSpan={Math.min(span, cols)}
-                      rowNum={rowNum}
-                      rowSpan={rSpan}
-                      gridCols={cols}
-                      widgetGroup={getWidgetGroup(leadId)}
-                      onColSpanChange={(delta) =>
-                        updateLayout(leadId, {
-                          colSpan: Math.max(1, Math.min(cols, getEffectiveColSpan(leadId) + delta)),
-                        })
-                      }
-                      onRowChange={(delta) =>
-                        updateLayout(leadId, { row: Math.max(1, getEffectiveRow(leadId) + delta) })
-                      }
-                      onRowSpanChange={(delta) =>
-                        updateLayout(leadId, {
-                          rowSpan: Math.max(1, Math.min(6, getEffectiveRowSpan(leadId) + delta)),
-                        })
-                      }
-                      onWidgetGroupChange={(group) => {
-                        // When joining a group, move widget to the same row as the group lead
-                        if (group) {
-                          const leadOfGroup = localOrder.find(
-                            (wId) => wId !== leadId && getWidgetGroup(wId) === group
-                          );
-                          if (leadOfGroup) {
-                            const leadRow = getEffectiveRow(leadOfGroup);
-                            updateLayout(leadId, { widgetGroup: group, row: leadRow });
-                          } else {
-                            updateLayout(leadId, { widgetGroup: group });
-                          }
-                        } else {
-                          updateLayout(leadId, { widgetGroup: group });
-                        }
-                      }}
-                    >
-                      {memberIds.length > 1 ? (
-                        <div className="flex flex-col gap-1 h-full">
-                          {memberIds.map((mId) => (
-                            <div key={mId} className="flex-1 min-h-0 relative">
-                              {/* Per-member group selector */}
-                              <div className="absolute bottom-1 right-1 z-[60] flex items-center gap-0.5 bg-card rounded px-1 py-0.5 border border-border/50 pointer-events-auto">
-                                <span className="text-[8px] text-muted-foreground truncate max-w-[60px]">{mId}</span>
-                                <Select
-                                  value={getWidgetGroup(mId) || "none"}
-                                  onValueChange={(v) => {
-                                    const newGroup = v === "none" ? "" : v;
-                                    updateLayout(mId, { widgetGroup: newGroup });
-                                  }}
-                                >
-                                  <SelectTrigger className="h-5 w-12 bg-muted border-border text-[9px] px-1 py-0 pointer-events-auto">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent className="z-[100] bg-popover border border-border shadow-lg">
-                                    {WIDGET_GROUPS.map((g) => (
-                                      <SelectItem key={g || "none"} value={g || "none"} className="text-xs">{g || "—"}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                              <div className="pointer-events-none select-none h-full">
-                                {renderWidget(mId)}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        renderWidget(leadId)
-                      )}
-                    </SortableWidget>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-        </SortableContext>
-      </DndContext>
+function NumberControl({ label, value, min = 1, max, onChange, disabled = false }: { label: string; value: number; min?: number; max: number; onChange: (n: number) => void; disabled?: boolean }) {
+  return <div className="flex items-center justify-between gap-2 py-1">
+    <span className="text-sm">{label}</span>
+    <div className="flex items-center gap-2">
+      <Button variant="outline" size="icon" className="h-9 w-9" aria-label={`Decrease ${label.toLowerCase()}`} disabled={disabled || value <= min} onClick={() => onChange(value - 1)}><Icon icon="mdi:minus" className="h-4 w-4" /></Button>
+      <span className="w-6 text-center text-sm tabular-nums" aria-label={`${label} value`}>{value}</span>
+      <Button variant="outline" size="icon" className="h-9 w-9" aria-label={`Increase ${label.toLowerCase()}`} disabled={disabled || value >= max} onClick={() => onChange(value + 1)}><Icon icon="mdi:plus" className="h-4 w-4" /></Button>
     </div>
+  </div>;
+}
+
+export default function DashboardEditOverlay({ allWidgetIds, config, onSave, renderWidget, getColSpan, getRow, getRowSpan, gridColumns, isMobile, slice, label }: DashboardEditOverlayProps) {
+  const makeSource = (): EditorLayout => {
+    const layouts = slice?.widgetLayouts ?? config.widgetLayouts ?? {};
+    return {
+      widgetOrder: [...allWidgetIds],
+      widgetLayouts: { ...layouts, ...Object.fromEntries(allWidgetIds.map(id => [id, { colSpan: getColSpan(id), row: getRow(id), rowSpan: getRowSpan(id), ...layouts[id] }])) },
+      gridColumns: slice?.gridColumns ?? config.gridColumns ?? gridColumns,
+      rowColumns: { ...(slice?.rowColumns ?? config.rowColumns ?? {}) },
+    };
+  };
+  const [editMode, setEditMode] = useState(false);
+  const [history, dispatch] = useReducer(layoutHistoryReducer, undefined, () => ({ past: [], present: makeSource(), future: [] }));
+  const state = history.present;
+  const baseline = useRef(state);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const [showRows, setShowRows] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  const openButton = useRef<HTMLButtonElement>(null);
+  const editor = useRef<HTMLDivElement>(null);
+  const dirty = JSON.stringify(state) !== JSON.stringify(baseline.current);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const change = (value: EditorLayout) => dispatch({ type: "change", value });
+  const requestCancel = () => dirty ? setConfirmCancel(true) : setEditMode(false);
+  const getName = (id: string) => {
+    const prefix = id.split("_")[0];
+    const collectionKeys: Record<string, string> = { general: "generalSensors", sensorgrid: "sensorGrids", action: "actionWidgets", cameragrid: "cameraGrids", parcel: "parcelWidgets", tibber: "tibberWidgets", power: "powerFlows", energy: "energyFlows", rss: "rssFeeds", vehicle: "vehicles" };
+    const key = collectionKeys[prefix];
+    const collections = key ? [(config.mobileDashboard as any)?.[key], (config as any)[key]].filter(Array.isArray) : [];
+    for (const collection of collections) {
+      const item = collection.find((w: any) => w && typeof w === "object" && w.id && (id === w.id || id.endsWith(`_${w.id}`)));
+      if (item && (item.label || item.name)) return item.label || item.name;
+    }
+    const friendly: Record<string, string> = { electricity: "Electricity prices", photos: "Photos", foodmenu: "Food menu", sensorgrid: "Sensor grid", cameragrid: "Camera grid", general: "Sensor", power: "Power flow", energy: "Energy flow", temp: "Temperature", rss: "News", action: "Quick actions" };
+    const text = friendly[prefix] ?? prefix.charAt(0).toUpperCase() + prefix.slice(1);
+    const peers = state.widgetOrder.filter(w => w.split("_")[0] === prefix);
+    return peers.length > 1 ? `${text} ${peers.indexOf(id) + 1}` : text;
+  };
+  useEffect(() => {
+    if (!editMode) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    editor.current?.focus();
+    return () => { document.body.style.overflow = overflow; };
+  }, [editMode]);
+  useEffect(() => {
+    if (!editMode) return;
+    const warn = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = ""; } };
+    window.addEventListener("beforeunload", warn);
+    return () => { window.removeEventListener("beforeunload", warn); };
+  }, [editMode, dirty]);
+  useEffect(() => { if (!editMode) openButton.current?.focus(); }, [editMode]);
+  useEffect(() => {
+    if (!editMode) return;
+    const shortcut = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[role="combobox"], [role="listbox"], input, textarea') || confirmCancel || active) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault(); dispatch({ type: event.shiftKey ? "redo" : "undo" });
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
+        event.preventDefault(); dispatch({ type: "redo" });
+      } else if (event.key === "Escape") {
+        event.preventDefault(); if (dirty) setConfirmCancel(true); else setEditMode(false);
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [editMode, dirty, confirmCancel, active]);
+  const rows = useMemo(() => {
+    const map = new Map<number, string[]>();
+    state.widgetOrder.forEach(id => {
+      const row = state.widgetLayouts[id].row;
+      map.set(row, [...(map.get(row) ?? []), id]);
+    });
+    return [...map.entries()].sort((a, b) => a[0] - b[0]);
+  }, [state]);
+  const sortableItems = state.widgetOrder.filter((id, index, order) => {
+    const group = state.widgetLayouts[id].widgetGroup;
+    return !group || !order.slice(0, index).some(w => state.widgetLayouts[w].widgetGroup === group);
+  });
+  const selectedLayout = selected ? state.widgetLayouts[selected] : undefined;
+  const selectedGroup = selectedLayout?.widgetGroup;
+  const groupLead = selectedGroup ? state.widgetOrder.find(id => state.widgetLayouts[id].widgetGroup === selectedGroup) : selected;
+  const dimensionId = groupLead ?? selected;
+  const dimensions = dimensionId ? state.widgetLayouts[dimensionId] : undefined;
+  const selectedCols = selectedLayout ? (state.rowColumns[selectedLayout.row] ?? state.gridColumns) : state.gridColumns;
+  const setLayout = (id: string, patch: Partial<WidgetLayout>) => change(changeWidgetLayout(state, id, patch));
+  const finishDrag = ({ active: dragged, over }: DragEndEvent) => {
+    setActive(null);
+    if (!over) return;
+    const moved = moveLayoutWidget(state, String(dragged.id), String(over.id));
+    change(moved);
+    setAnnouncement(`${getName(String(dragged.id))} moved to row ${moved.widgetLayouts[String(dragged.id)].row}.`);
+  };
+
+  if (!editMode) return <Button ref={openButton} variant="outline" size="sm" onClick={() => {
+    const source = makeSource(); baseline.current = source; dispatch({ type: "reset", value: source });
+    setSelected(null); setActive(null); setShowRows(false); setEditMode(true);
+  }} className="gap-1.5 text-xs border-primary/30 text-primary hover:bg-primary/10"><Icon icon="mdi:pencil" className="h-3.5 w-3.5" />{label || "Edit Layout"}</Button>;
+
+  return createPortal(
+    <div ref={editor} role="dialog" aria-modal="true" aria-label="Layout editor" tabIndex={-1} className="fixed inset-0 z-[60] flex flex-col bg-background text-foreground outline-none">
+      <header className="shrink-0 border-b border-border bg-card px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2"><Icon icon="mdi:view-dashboard-edit-outline" className="h-5 w-5 text-primary" /><h2 className="text-sm font-semibold">Edit Layout</h2><span role="status" className={`text-xs ${dirty ? "text-primary" : "text-muted-foreground"}`}>{dirty ? "Unsaved changes" : "No changes"}</span></div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Undo" title="Undo (Ctrl/⌘ Z)" disabled={!history.past.length || !!active} onClick={() => dispatch({ type: "undo" })}><Icon icon="mdi:undo" className="h-4 w-4" /></Button>
+            <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)" disabled={!history.future.length || !!active} onClick={() => dispatch({ type: "redo" })}><Icon icon="mdi:redo" className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="sm" onClick={requestCancel}>Cancel</Button>
+            <Button size="sm" disabled={!dirty || !!active} onClick={() => { onSave(state); setEditMode(false); }}>Save Layout</Button>
+          </div>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <span className="hidden sm:inline">Select a widget to edit it. Drag its handle to move it between rows.</span>
+          <div className="flex items-center gap-2"><span id="layout-columns-label">Columns</span><Select value={String(state.gridColumns)} onValueChange={v => change({ ...state, gridColumns: Number(v) })}><SelectTrigger aria-labelledby="layout-columns-label" className="h-9 w-16"><SelectValue /></SelectTrigger><SelectContent className="z-[80]">{[1, 2, 3, 4, 5, 6].map(n => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent></Select></div>
+          <Button variant={showRows ? "secondary" : "ghost"} size="sm" aria-expanded={showRows} onClick={() => setShowRows(!showRows)} className="gap-2"><Icon icon="mdi:table-row" className="h-4 w-4" />Row Settings</Button>
+          {isMobile && <span>Phone view stacks widgets; column sizes apply on wider screens.</span>}
+        </div>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <main className="flex-1 min-w-0 min-h-0 overflow-auto p-1" aria-label="Layout preview">
+          <DndContext sensors={sensors} collisionDetection={collisionDetection} onDragStart={event => { setActive(String(event.active.id)); setSelected(String(event.active.id)); }} onDragEnd={finishDrag} onDragCancel={() => setActive(null)}>
+            <SortableContext items={sortableItems} strategy={rectSortingStrategy}>
+              <div className="grid" style={{ gap: "5px" }}>
+                {rows.map(([row, ids]) => {
+                  const columns = isMobile ? 1 : state.rowColumns[row] ?? state.gridColumns;
+                  const leads = ids.filter(id => sortableItems.includes(id));
+                  return <LayoutRow key={row} row={row} columns={columns} extra={false}>{leads.map(id => {
+                    const layout = state.widgetLayouts[id];
+                    const members = layout.widgetGroup ? ids.filter(w => state.widgetLayouts[w].widgetGroup === layout.widgetGroup) : [id];
+                    return <SortableWidget key={id} id={id} name={getName(id)} members={members} layout={layout} columns={columns} selected={selected} onSelect={setSelected} getName={getName} renderWidget={renderWidget} />;
+                  })}</LayoutRow>;
+                })}
+                {!rows.length && <p className="p-4 text-sm text-muted-foreground">No widgets yet. Add widgets in Settings first.</p>}
+                <LayoutRow row={(rows[rows.length - 1]?.[0] ?? 0) + 1} columns={1} extra>{null}</LayoutRow>
+              </div>
+            </SortableContext>
+            <DragOverlay dropAnimation={{ duration: 180, easing: "ease-out" }}>{active && <div role="status" aria-label={`Moving ${getName(active)}`} className="flex items-center gap-2 rounded-lg border border-primary bg-card p-3 shadow-xl text-sm font-medium"><Icon icon="mdi:drag" className="h-5 w-5 text-primary" />{getName(active)}{state.widgetLayouts[active].widgetGroup && <span className="text-xs text-muted-foreground">Group {state.widgetLayouts[active].widgetGroup}</span>}</div>}</DragOverlay>
+          </DndContext>
+        </main>
+        {(selectedLayout || showRows) && <aside aria-label="Widget controls" className="shrink-0 max-h-[46vh] md:max-h-none w-full md:w-72 overflow-y-auto border-t md:border-t-0 md:border-l border-border bg-card p-3">
+          {selected && selectedLayout && dimensions && dimensionId && <>
+            <div className="mb-2 flex items-center justify-between gap-2"><div className="min-w-0"><h3 className="text-sm font-semibold truncate">{getName(selected)}</h3><p className="text-xs text-muted-foreground truncate">{selected}</p></div><Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Close widget controls" onClick={() => setSelected(null)}><Icon icon="mdi:close" className="h-4 w-4" /></Button></div>
+            {selectedGroup && <p className="mb-2 text-xs text-muted-foreground">Group {selectedGroup}: width, height and row apply to the stack. Change Group to move just this widget.</p>}
+            <NumberControl label="Width" value={Math.min(dimensions.colSpan, selectedCols)} max={selectedCols} disabled={isMobile} onChange={n => setLayout(dimensionId, { colSpan: n })} />
+            <NumberControl label="Height" value={dimensions.rowSpan} max={6} disabled={isMobile} onChange={n => setLayout(dimensionId, { rowSpan: n })} />
+            <NumberControl label="Row" value={selectedLayout.row} max={Math.max(selectedLayout.row + 1, (rows[rows.length - 1]?.[0] ?? 0) + 1)} onChange={n => setLayout(selected, { row: n })} />
+            <div className="mt-3 flex items-center justify-between gap-2"><span id="layout-group-label" className="text-sm">Group</span><Select value={selectedGroup || "none"} onValueChange={v => setLayout(selected, { widgetGroup: v === "none" ? "" : v })}><SelectTrigger aria-labelledby="layout-group-label" className="h-9 w-32"><SelectValue /></SelectTrigger><SelectContent className="z-[80]"><SelectItem value="none">No group</SelectItem>{GROUPS.map(g => <SelectItem key={g} value={g}>Group {g}</SelectItem>)}</SelectContent></Select></div>
+            <p className="mt-2 text-xs text-muted-foreground">Widgets in the same group stack inside one card.</p>
+          </>}
+          {showRows && <div className={selectedLayout ? "mt-4 pt-3 border-t border-border" : ""}><h3 className="text-sm font-semibold">Columns per row</h3><p className="mt-1 mb-3 text-xs text-muted-foreground">Use the default or give a row its own column count.</p>{rows.map(([row]) => <div key={row} className="mb-2 flex items-center justify-between gap-2"><span id={`row-columns-${row}`} className="text-sm">Row {row}</span><Select value={String(state.rowColumns[row] ?? "default")} onValueChange={v => { const rowColumns = { ...state.rowColumns }; if (v === "default") delete rowColumns[row]; else rowColumns[row] = Number(v); change({ ...state, rowColumns }); }}><SelectTrigger aria-labelledby={`row-columns-${row}`} className="h-9 w-32"><SelectValue /></SelectTrigger><SelectContent className="z-[80]"><SelectItem value="default">Default ({state.gridColumns})</SelectItem>{[1, 2, 3, 4, 5, 6].map(n => <SelectItem key={n} value={String(n)}>{n} columns</SelectItem>)}</SelectContent></Select></div>)}</div>}
+        </aside>}
+      </div>
+      <span className="sr-only" aria-live="polite">{announcement}</span>
+      <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}><AlertDialogContent className="z-[100]"><AlertDialogHeader><AlertDialogTitle>Discard layout changes?</AlertDialogTitle><AlertDialogDescription>Your saved layout will stay unchanged. You can keep editing or discard this session.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Keep editing</AlertDialogCancel><AlertDialogAction onClick={() => { setConfirmCancel(false); setEditMode(false); }}>Discard changes</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    </div>, document.body,
   );
 }

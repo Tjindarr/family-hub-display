@@ -7,3 +7,5 @@
 - [ ] Verify real Tibber account data — waits on the owner's token and updated Unraid container.
 - [x] Add agent access (MCP) to the Docker server: access key, read and change tools, tests, docs.
 - [ ] Verify agent access on the real Unraid container — waits on the owner updating the container and setting `MCP_API_TOKEN`.
+
+- [x] Refresh main/mobile layout editor with focused controls, drag feedback and undo/redo; verify both views.

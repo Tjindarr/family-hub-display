@@ -73,6 +73,7 @@
     "@lovable.dev/vite-plugin-hmr-gate": "^1.8.3",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@tailwindcss/typography": "^0.5.16",
+    "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.0.0",
     "@types/node": "^22.16.5",
