@@ -75,18 +75,31 @@ The easiest way to install on Unraid is via the bundled CA template.
 
 ### Manual / Development
 
-Requires **Node.js 18+**.
+Requires **[Bun](https://bun.sh) 1.4+** to install and build, and **Node.js 24** to run the server.
 
 ```bash
-npm install
-npm run dev          # development server (frontend only)
-npm run build        # production build
-node server.js       # production server (frontend + API)
+bun install --frozen-lockfile   # exactly the versions in bun.lock
+bun run dev                     # development server (frontend only)
+bun run test                    # test suite
+bun run build                   # production build of the dashboard
+bun run build:server            # packages server.js and its packages into dist-ssr/server.cjs
 ```
+
+### Updating Packages
+
+Every package, including the ones the server uses (`express`, `ws`, `web-push`, the MCP SDK, `zod`), is listed in `package.json` and locked in `bun.lock`. The Docker image is built only from that lockfile, so two builds of the same commit contain the same versions.
+
+```bash
+bun outdated                    # see what has newer versions
+bun update <package>            # update within the allowed range and refresh bun.lock
+bun run test && bun run build   # check before committing package.json and bun.lock together
+```
+
+Never add an install line to the `Dockerfile`; add the package to `package.json` instead.
 
 ### Building Your Own Image
 
-The repo includes a GitHub Actions workflow (`.github/workflows/docker-publish.yml`) that automatically builds and pushes to GHCR on every push to `main` and on version tags (`v1.2.3`). To build locally instead:
+The GitHub Actions workflow (`.github/workflows/docker-publish.yml`) runs the tests and builds the image on every push to `dev` and `main` and on pull requests to `main`. It publishes to GHCR only from `main` and version tags (`v1.2.3`). The image has a built-in health check. To build locally instead:
 
 ```bash
 docker build -t homedash .
@@ -176,6 +189,7 @@ The built-in Express server (port 80 in Docker) provides:
 | `/api/push/unsubscribe` | POST | Remove push notification subscription |
 | `/api/push/test` | POST | Send a test push notification |
 | `/mcp` | POST | Agent access (MCP, Streamable HTTP); off unless `MCP_API_TOKEN` is set |
+| `/api/auth/*` | GET/POST/PUT/DELETE | Sign-in, device linking and access management; active when `HOMEDASH_OWNER_PASSWORD` is set |
 
 ### Configuration Persistence
 
@@ -597,7 +611,7 @@ The **Tibber** widget connects directly to Tibber, without Home Assistant sensor
 
 1. Sign in at [Tibber Developer](https://developer.tibber.com) and create a personal access token with access to your homes, prices, and consumption.
 2. Update your HomeDash container to a version containing this widget. Edit the container in Unraid and add a **Variable** named `TIBBER_API_TOKEN`, with the token as its value. Apply the change/restart the container. Keep this variable private; do not put the token into the widget's home ID or exported configuration.
-3. Save the existing Home Assistant connection in HomeDash first. Its configured token authorizes the dashboard's requests to the Tibber proxy; the actual energy data is fetched from Tibber, not Home Assistant.
+3. Tibber data is only served to signed-in people and linked displays once access protection is on (see Access Protection).
 4. In **Settings → Widgets → Tibber**, add a widget, click **Load Tibber homes**, select a home, choose the days back, and save. A home ID can also be entered manually.
 5. Mirror that widget from the **Mobile** tab, or create an independent instance under **Mobile-only Tibber** with the same settings.
 
@@ -911,6 +925,38 @@ Uses the same timezone setting as daily reminders.
 
 ---
 
+## 🔐 Access Protection
+
+Limit who can see and change HomeDash. It is **off until you set an owner password**, so updating an existing install changes nothing by itself.
+
+| Access | How it is granted | What it allows |
+|---|---|---|
+| **Owner** | Signs in as `owner` with `HOMEDASH_OWNER_PASSWORD` | Everything: settings, connections, people and devices |
+| **Parent** | Added by the owner; signs in with their own password | Chores, approvals, rewards, grades and the dashboards, including quick actions. No settings, connections or access management |
+| **Kid device** | A parent or the owner links the device to one child, once | That child's chores only: complete, submit photos and grades, claim own rewards |
+| **Wall display** | The owner links the device, once | Shows the dashboard. No settings, no chore management, no device control |
+| **Agents** | Separate `MCP_API_TOKEN` (see below) | Unchanged |
+
+**Setup (Unraid / Docker):**
+
+1. Update the container and add a **Variable** named `HOMEDASH_OWNER_PASSWORD` with a password of at least 12 characters. A shorter value is refused and nobody can sign in until it is fixed.
+2. Open HomeDash and sign in with the name `owner` and that password. The browser stays signed in (90 days since last use).
+3. Open **Settings → Access**:
+   - **Parents** — add a parent. HomeDash shows a one-time starting password; they must replace it the first time they sign in.
+   - **Linked devices** — choose *Kid device* and the child, or *Wall display*, and create a link code. On that device open HomeDash, choose **Link this device** and type the code. A code works once, within 10 minutes. Linked devices stay linked until you remove them, so a wall display restarts without anyone signing in.
+   - **Signed-in browsers** — sign out a phone or computer you no longer use.
+4. Parents can also link and remove kid devices under **Parent page → Settings → Kid devices**.
+
+**Good to know:**
+
+- On a linked kid device the Kids page opens directly on that child. Tapping a name no longer grants anything: the container decides who is acting.
+- The saved Home Assistant token is never sent to any browser. Settings → Connection shows that a token is configured; type a new one to replace it.
+- Sign-in attempts are limited to 5 per 15 minutes per account and address.
+- Forgot the owner password? Change the container variable. That also signs out every owner browser.
+- This is a household sign-in kept in the container's `/data/access.json`, not a full account system: passwords are not recoverable by email, and anyone who can edit the container can change the owner password. For access from outside your home, use HTTPS and keep an extra layer such as Cloudflare Access in front.
+
+---
+
 ## 🤖 Agent Access (MCP)
 
 AI agents that speak the Model Context Protocol (Claude, ChatGPT, and others) can connect to HomeDash and work with everything it holds. Device control is deliberately left out; use Home Assistant for that.
@@ -930,7 +976,7 @@ AI agents that speak the Model Context Protocol (Claude, ChatGPT, and others) ca
 
 - Every request needs the access key. The Home Assistant token, Tibber token and other stored credentials are never returned and cannot be changed through agent tools.
 - Deleting things is marked as destructive, so well-behaved agents ask you first.
-- For agents outside your home network, publish only the `/mcp` path (for example through a Cloudflare Tunnel) and exclude it from any browser sign-in page such as Cloudflare Access, since agents authenticate with the access key instead. The rest of the dashboard API has no key of its own and should stay on your local network.
+- For agents outside your home network, publish only the `/mcp` path (for example through a Cloudflare Tunnel) and exclude it from any browser sign-in page such as Cloudflare Access, since agents authenticate with the access key instead. Protect the rest of the dashboard with an owner password (see Access Protection above).
 
 ---
 

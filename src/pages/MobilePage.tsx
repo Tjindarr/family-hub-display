@@ -1,3 +1,4 @@
+import { canManageSettings, useSession } from "@/lib/access";
 import { useEffect, useMemo, useState, Suspense, lazy } from "react";
 import { useManifest } from "@/hooks/useManifest";
 import {
@@ -88,6 +89,7 @@ function migrateLegacy(config: DashboardConfig): string[] {
 export default function MobilePage() {
   useManifest("/manifest-mobile.json", "/icon-mobile.png", "HomeDash Mobile");
   const { config, updateConfig } = useDashboardConfig();
+  const canManage = canManageSettings(useSession().data);
 
   // Effective mobile dashboard slice (with legacy migration fallback)
   const mobileDash: MobileDashboardConfig = useMemo(() => {
@@ -277,7 +279,7 @@ export default function MobilePage() {
     }
     if (id.startsWith("tibber_")) {
       const cfg = (viewConfig.tibberWidgets || []).find((w) => `tibber_${w.id}` === id);
-      return cfg ? <TibberWidget config={cfg} dashboardToken={config.haToken} fontSizes={widgetFs} /> : null;
+      return cfg ? <TibberWidget config={cfg} fontSizes={widgetFs} /> : null;
     }
     if (id.startsWith("power_")) {
       const pid = id.replace("power_", "");
@@ -373,7 +375,7 @@ export default function MobilePage() {
         <h1 className="text-base font-semibold tracking-tight">HomeDash</h1>
         <div className="flex items-center gap-1">
           <Suspense fallback={null}>
-            <DashboardEditOverlay
+            {canManage && <DashboardEditOverlay
               allWidgetIds={widgetOrder}
               config={config}
               onSave={handleLayoutSave as any}
@@ -392,8 +394,8 @@ export default function MobilePage() {
                 lockWidgetHeights: lockHeights,
               }}
               label="Edit"
-            />
-            <ConfigPanel config={config} onSave={updateConfig} />
+            />}
+            {canManage && <ConfigPanel config={config} onSave={updateConfig} />}
           </Suspense>
           <Link to="/" className="text-muted-foreground hover:text-foreground p-1" aria-label="Dashboard">
             <SettingsIcon className="h-4 w-4" />

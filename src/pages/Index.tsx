@@ -1,3 +1,4 @@
+import { canManageSettings, useSession } from "@/lib/access";
 import { useMemo, useEffect, useState, lazy, Suspense } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -107,6 +108,7 @@ function getDefaultWidgetIds(
 
 const Index = () => {
   const { config, updateConfig, isConfigured } = useDashboardConfig();
+  const canManage = canManageSettings(useSession().data);
   const { isKiosk, enterKiosk, exitKiosk } = useKioskMode();
   const isDemo = !isConfigured;
   const effectiveSensorGrids = useMemo(() => {
@@ -853,7 +855,7 @@ const Index = () => {
     }
     if (id.startsWith("tibber_")) {
       const cfg = effectiveTibberWidgets.find((w) => `tibber_${w.id}` === id);
-      return cfg ? <TibberWidget config={cfg} dashboardToken={config.haToken} fontSizes={fs} demoMode={isDemo} /> : null;
+      return cfg ? <TibberWidget config={cfg} fontSizes={fs} demoMode={isDemo} /> : null;
     }
     if (id.startsWith("power_")) {
       const pid = id.replace("power_", "");
@@ -966,7 +968,7 @@ const Index = () => {
         <>
           <Suspense fallback={null}>
             <div className="fixed right-4 top-4 z-50 flex items-center gap-1">
-              <DashboardEditOverlay
+              {canManage && <DashboardEditOverlay
                 allWidgetIds={allWidgetIds}
                 config={config}
                 onSave={updateConfig}
@@ -976,7 +978,7 @@ const Index = () => {
                 getRowSpan={getRowSpan}
                 gridColumns={gridColumns}
                 isMobile={isMobile}
-              />
+              />}
               <Button
                 variant="ghost"
                 size="icon"
@@ -986,7 +988,7 @@ const Index = () => {
               >
                 <Monitor className="h-5 w-5" />
               </Button>
-              <ConfigPanel config={config} onSave={updateConfig} />
+              {canManage && <ConfigPanel config={config} onSave={updateConfig} />}
             </div>
           </Suspense>
         </>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import SettingsSections from "@/components/SettingsSections";
 import { Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -437,6 +438,7 @@ export function MobileDashboardEditor({
 
   return (
     <div className="space-y-5">
+      <SettingsSections scope="mobile" label="Mobile settings">
       {/* Grid settings */}
       <section className="space-y-2">
         <h4 className="text-xs font-medium uppercase tracking-wider text-primary">Grid</h4>
@@ -506,12 +508,15 @@ export function MobileDashboardEditor({
       </section>
 
       {/* Singleton override editors — only shown when an override exists */}
-      <SingletonOverrides value={value} onChange={onChange} config={config} />
-
-      {/* Auto-add newly created mobile-only widgets to the widgetOrder so they actually render */}
-      {(() => null)()}
+      {(value.weatherConfig || value.calendarEntityConfigs || value.electricityPriceEntity !== undefined || value.photoWidget || value.foodMenuConfig || value.notificationConfig || value.pollenConfig || value.choreWidgetConfig) && <section className="space-y-3">
+        <h4 className="text-sm font-medium text-foreground">Widget overrides</h4>
+        <SingletonOverrides value={value} onChange={onChange} config={config} />
+      </section>}
 
       {/* Mobile-only widget instance editors */}
+      <section className="space-y-3">
+      <h4 className="text-sm font-medium text-foreground">Mobile-only widget types</h4>
+      <SettingsSections scope="mobile-widgets" label="Mobile-only widget types">
       <MobileBlock title="Mobile-only Sensor Grids">
         <MobileSensorGridList value={value.sensorGrids} onChange={(v) => upd(autoAppend(value, { sensorGrids: v }, "sensorgrid_", value.sensorGrids))} config={config} />
       </MobileBlock>
@@ -533,7 +538,7 @@ export function MobileDashboardEditor({
           const removed = new Set((value.tibberWidgets || []).filter((w) => !v.some((next) => next.id === w.id)).map((w) => `tibber_${w.id}`));
           const patch = autoAppend(value, { tibberWidgets: v }, "tibber_", value.tibberWidgets || []);
           upd({ ...patch, widgetOrder: (patch.widgetOrder || value.widgetOrder || []).filter((id) => !removed.has(id)) });
-        }} dashboardToken={config.haToken} />
+        }} />
       </MobileBlock>
 
       <MobileBlock title="Mobile-only Power Flow">
@@ -547,6 +552,9 @@ export function MobileDashboardEditor({
       <MobileBlock title="Mobile-only RSS Feeds">
         <MobileRssFeedList value={value.rssFeeds} onChange={(v) => upd(autoAppend(value, { rssFeeds: v }, "rss_", value.rssFeeds))} />
       </MobileBlock>
+      </SettingsSections>
+      </section>
+      </SettingsSections>
 
 
       <p className="text-[10px] text-muted-foreground">

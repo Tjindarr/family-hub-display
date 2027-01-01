@@ -4,6 +4,7 @@ import { ConfettiBurst } from "@/components/ConfettiBurst";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import { useChoresData } from "@/hooks/useChoresData";
 import { choresApi } from "@/lib/chores-api";
+import { useSession } from "@/lib/access";
 import type { Kid, Chore, ChoreLog, Reward, TimeOfDay, ChoreSubmission, Grade, GradeSubmission, GradeScaleEntry } from "@/lib/chores-types";
 import { PhotoLightbox, PhotoThumbnail, PhotoIndicator } from "@/components/PhotoLightbox";
 import {
@@ -58,7 +59,11 @@ export default function KidsPage() {
     }
   };
 
-  const selectedKid = selectedKidId ? data.kids.find((k) => k.id === selectedKidId) || null : null;
+  // A linked kid device always shows its own child; the container ignores any other choice
+  const session = useSession();
+  const linkedKidId = session.data?.enabled && session.data.actor?.role === "kid" ? session.data.actor.kidId : null;
+  const activeKidId = linkedKidId || selectedKidId;
+  const selectedKid = activeKidId ? data.kids.find((k) => k.id === activeKidId) || null : null;
   const [showRewards, setShowRewards] = useState(false);
   
   const [showSubmit, setShowSubmit] = useState(false);
@@ -70,6 +75,9 @@ export default function KidsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submitPhotoRef = useRef<HTMLInputElement>(null);
   const [pendingNoteChore, setPendingNoteChore] = useState<Chore | null>(null);
+
+  // A linked device never offers the picker: wait for its own child to load
+  if (linkedKidId && !selectedKid) return <div className="min-h-screen bg-background" aria-busy="true" />;
 
   // If no kid selected, show kid picker
   if (!selectedKid) {
@@ -298,9 +306,11 @@ export default function KidsPage() {
       <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-4 py-4">
         <div className="max-w-lg mx-auto">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => selectKid(null)}>
-              <ArrowLeft className="w-6 h-6" />
-            </Button>
+            {!linkedKidId && (
+              <Button variant="ghost" size="icon" className="h-10 w-10" aria-label="Choose another child" onClick={() => selectKid(null)}>
+                <ArrowLeft className="w-6 h-6" />
+              </Button>
+            )}
             <KidAvatar kid={kid} size={40} />
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">

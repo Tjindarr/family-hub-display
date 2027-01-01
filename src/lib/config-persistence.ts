@@ -56,5 +56,5 @@ export async function saveRemoteConfig(backendUrl: string | undefined, config: D
 }
 
 export function isConfigured(config: DashboardConfig): boolean {
-  return config.haUrl.length > 0 && config.haToken.length > 0;
+  return config.haUrl.length > 0 && (config.haToken.length > 0 || !!config.haTokenConfigured);
 }

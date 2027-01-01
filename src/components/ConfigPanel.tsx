@@ -1,4 +1,8 @@
 import { useState, useMemo, useRef, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Icon } from "@iconify/react";
+import SettingsSections from "@/components/SettingsSections";
+import AccessSettings from "@/components/AccessSettings";
 import { Settings, X, Plus, Trash2, Save, GripVertical, Upload, Image, Download, ClipboardCopy, ClipboardPaste, ChevronDown, RotateCcw } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
@@ -228,6 +232,33 @@ function getDefaultWidgetIds(tempEntities: { group?: number }[], personCount: nu
 
 export default function ConfigPanel({ config, onSave }: ConfigPanelProps) {
   const [open, setOpen] = useState(false);
+  if (open) return <SettingsEditor config={config} onSave={onSave} onClose={() => setOpen(false)} />;
+  return <Button variant="ghost" size="icon" aria-label="Dashboard settings" onClick={() => setOpen(true)} className="text-muted-foreground hover:text-foreground">
+    <Settings className="h-5 w-5" />
+  </Button>;
+}
+
+function SettingsEditor({ config, onSave, onClose }: ConfigPanelProps & { onClose: () => void }) {
+  const open = true;
+  const setOpen = (value: boolean) => { if (!value) onClose(); };
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
+  }, []);
+  const [settingsParams, setSettingsParams] = useSearchParams();
+  const settingsTab = ["connection", "general", "widgets", "mobile", "photos", "access"].includes(settingsParams.get("settingsTab") || "") ? settingsParams.get("settingsTab")! : "general";
+  const setSettingsTab = (value: string) => setSettingsParams(previous => {
+    const next = new URLSearchParams(previous);
+    next.set("settingsTab", value);
+    return next;
+  }, { replace: true });
   const [haUrl, setHaUrl] = useState(config.haUrl);
   const [haToken, setHaToken] = useState(config.haToken);
   const [refreshInterval, setRefreshInterval] = useState(config.refreshInterval);
@@ -506,20 +537,6 @@ export default function ConfigPanel({ config, onSave }: ConfigPanelProps) {
 
   
 
-  if (!open) {
-    return (
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Dashboard settings"
-        onClick={() => setOpen(true)}
-        className="text-muted-foreground hover:text-foreground"
-      >
-        <Settings className="h-5 w-5" />
-      </Button>
-    );
-}
-
 const STYLE_FIELD_LABELS: Record<keyof WidgetStyleConfig, string> = {
   iconSize: "Icon Size (px)",
   iconColor: "Icon Color",
@@ -565,8 +582,15 @@ function WidgetStyleControls({ style, onChange, fields }: {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-end">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/50" onClick={requestClose} />
-      <div className="relative h-full flex flex-col border-l border-border bg-card shadow-2xl w-2/3 max-w-full">
+      <div className="absolute inset-0 bg-background/70" onClick={requestClose} />
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Dashboard Settings" className="relative h-full flex flex-col border-l border-border bg-card shadow-2xl w-full md:w-[90%] xl:w-4/5 max-w-[1200px]" onKeyDown={event => {
+        if (event.key === "Escape") { event.preventDefault(); requestClose(); }
+        if (event.key !== "Tab") return;
+        const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]') || []).filter(element => element.getClientRects().length > 0);
+        const first = controls[0]; const last = controls[controls.length - 1];
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }}>
         {/* Sticky header */}
         <div className="flex items-center justify-between p-4 border-b border-border shrink-0">
           <div className="flex items-center gap-3">
@@ -577,23 +601,33 @@ function WidgetStyleControls({ style, onChange, fields }: {
               </span>
             )}
           </div>
-          <Button variant="ghost" size="icon" onClick={requestClose}>
+          <Button variant="ghost" size="icon" aria-label="Close settings" onClick={requestClose}>
             <X className="h-4 w-4" />
           </Button>
         </div>
 
 
         {/* Scrollable content */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 min-h-0">
 
-        <Tabs defaultValue="connection" className="w-full">
-          <TabsList className="w-full mb-4">
-            <TabsTrigger value="connection" className="flex-1 text-xs">Connection</TabsTrigger>
-            <TabsTrigger value="general" className="flex-1 text-xs">General</TabsTrigger>
-            <TabsTrigger value="widgets" className="flex-1 text-xs">Widgets</TabsTrigger>
-            <TabsTrigger value="mobile" className="flex-1 text-xs">Mobile</TabsTrigger>
-            <TabsTrigger value="photos" className="flex-1 text-xs">Photos</TabsTrigger>
-          </TabsList>
+        <Tabs value={settingsTab} onValueChange={setSettingsTab} orientation="vertical" className="h-full flex flex-col md:flex-row">
+          <div className="shrink-0 border-b md:border-b-0 md:border-r border-border bg-muted/10 md:w-48 p-2">
+            <p className="hidden md:block px-3 py-3 text-[10px] uppercase tracking-widest text-muted-foreground">Settings</p>
+            <TabsList aria-label="Settings navigation" className="flex h-auto w-full justify-start overflow-x-auto md:flex-col md:items-stretch bg-transparent gap-2 p-0">
+              {[
+                ["general", "General", "mdi:tune"],
+                ["widgets", "Widgets", "mdi:view-dashboard-outline"],
+                ["mobile", "Mobile", "mdi:cellphone"],
+                ["photos", "Photos", "mdi:image-multiple-outline"],
+                ["connection", "Connection", "mdi:lan-connect"],
+                ["access", "Access", "mdi:shield-account-outline"],
+              ].map(([value, label, icon]) => <TabsTrigger key={value} value={value} className="min-h-11 gap-2 md:justify-start text-xs md:text-sm data-[state=active]:text-primary data-[state=active]:bg-primary/10 data-[state=active]:shadow-none">
+                <Icon icon={icon} className="h-4 w-4 shrink-0" />{label}
+              </TabsTrigger>)}
+            </TabsList>
+            <p className="hidden md:block px-3 pt-6 text-xs leading-relaxed text-muted-foreground">Arrange widgets using Edit Layout on your dashboard.</p>
+          </div>
+          <div key={settingsTab} className="flex-1 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-5">
 
           {/* ===== CONNECTION TAB ===== */}
           <TabsContent value="connection" className="space-y-6 mt-0">
@@ -616,9 +650,13 @@ function WidgetStyleControls({ style, onChange, fields }: {
                   value={haToken}
                   onChange={(e) => setHaToken(e.target.value)}
                   type="password"
-                  placeholder="eyJ..."
+                  autoComplete="off"
+                  placeholder={config.haTokenConfigured ? "Configured — type a new token to replace it" : "eyJ..."}
                   className="mt-1 bg-muted border-border"
                 />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {config.haTokenConfigured ? "A token is saved in the container and is never shown here. Leave this empty to keep it." : "The token is stored in the container and is not sent back to browsers."}
+                </p>
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">Refresh Interval (seconds)</Label>
@@ -636,6 +674,7 @@ function WidgetStyleControls({ style, onChange, fields }: {
 
           {/* ===== GENERAL TAB ===== */}
           <TabsContent value="general" className="space-y-6 mt-0">
+            <SettingsSections scope="general" label="General settings">
             <section className="space-y-3">
               <h3 className="text-sm font-medium uppercase tracking-wider text-primary">Theme</h3>
               <div className="grid grid-cols-2 gap-2">
@@ -932,10 +971,12 @@ function WidgetStyleControls({ style, onChange, fields }: {
 
             {/* Config Backups */}
             <ConfigBackupSection />
+            </SettingsSections>
           </TabsContent>
 
           {/* ===== WIDGETS TAB ===== */}
           <TabsContent value="widgets" className="space-y-6 mt-0">
+            <SettingsSections scope="widgets" label="Widget types">
             {/* Temperature Sensors */}
             <CollapsibleSection
               title="Temperature Sensors"
@@ -3069,7 +3110,7 @@ function WidgetStyleControls({ style, onChange, fields }: {
 
 
             <CollapsibleSection title="Tibber">
-              <TibberWidgetsEditor widgets={tibberWidgets} onChange={setTibberWidgets} dashboardToken={haToken} />
+              <TibberWidgetsEditor widgets={tibberWidgets} onChange={setTibberWidgets} />
             </CollapsibleSection>
 
             <CollapsibleSection
@@ -3122,20 +3163,21 @@ function WidgetStyleControls({ style, onChange, fields }: {
             </CollapsibleSection>
 
 
+            </SettingsSections>
           </TabsContent>
 
 
           {/* ===== MOBILE TAB ===== */}
           <TabsContent value="mobile" className="space-y-6 mt-0">
 
-            <CollapsibleSection title="Mobile Dashboard">
+            <section>
               <MobileDashboardEditor
                 value={mobileDashboard}
                 onChange={setMobileDashboard}
                 config={config}
                 mainWidgets={widgetItems.map((w) => ({ id: w.id, label: w.label }))}
               />
-            </CollapsibleSection>
+            </section>
 
           </TabsContent>
 
@@ -3207,6 +3249,12 @@ function WidgetStyleControls({ style, onChange, fields }: {
 
           </TabsContent>
 
+          {/* ===== ACCESS TAB ===== */}
+          <TabsContent value="access" className="space-y-6 mt-0">
+            <AccessSettings />
+          </TabsContent>
+
+          </div>
         </Tabs>
         </div>
 
@@ -3224,8 +3272,8 @@ function WidgetStyleControls({ style, onChange, fields }: {
               )}
             </div>
             <Button variant="ghost" size="sm" onClick={requestClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={!isDirty} className="min-w-[180px]">
-              <Save className="mr-2 h-4 w-4" /> Save Configuration
+            <Button onClick={handleSave} disabled={!isDirty} className="shrink-0">
+              <Save className="mr-2 h-4 w-4" /> Save changes
             </Button>
           </div>
         </div>

@@ -5,6 +5,9 @@ import type { GradeScaleEntry } from "@/lib/chores-types";
 import type { ChoreReminderConfig } from "@/lib/config";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import { KidsTab } from "./KidsTab";
+import { DeviceManager } from "@/components/AccessSettings";
+import { ChangePasswordForm, SignOutButton } from "@/components/AccessGate";
+import { useSession } from "@/lib/access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,6 +42,7 @@ export function SettingsTab({ data, refresh, showAddKid, setShowAddKid }: any) {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Stockholm",
   });
   const [testingPush, setTestingPush] = useState(false);
+  const session = useSession();
 
   useEffect(() => {
     fetch("/api/config").then(r => r.json()).then(cfg => {
@@ -49,12 +53,12 @@ export function SettingsTab({ data, refresh, showAddKid, setShowAddKid }: any) {
   const saveReminderConfig = async (updated: ChoreReminderConfig) => {
     setReminderConfig(updated);
     try {
-      const cfg = await fetch("/api/config").then(r => r.json());
-      await fetch("/api/config", {
-        method: "POST",
+      const res = await fetch("/api/config/chore-reminders", {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...cfg, choreReminderConfig: updated }),
+        body: JSON.stringify(updated),
       });
+      if (!res.ok) throw new Error("Save failed");
       toast.success("Reminder settings saved");
     } catch {
       toast.error("Failed to save reminder settings");
@@ -395,6 +399,26 @@ export function SettingsTab({ data, refresh, showAddKid, setShowAddKid }: any) {
           )}
         </CardContent>
       </Card>
+
+      {session.data?.enabled && session.data.actor && (
+        <Card>
+          <CardContent className="p-4 space-y-4">
+            <Label className="text-[15px] font-semibold">🔐 Kid devices</Label>
+            <p className="text-[15px] text-muted-foreground">Link a child's phone or tablet once. It then only shows and changes that child's chores.</p>
+            <DeviceManager kids={data.kids} allowDisplay={false} />
+          </CardContent>
+        </Card>
+      )}
+
+      {session.data?.enabled && session.data.actor && (
+        <Card>
+          <CardContent className="p-4 space-y-4">
+            <Label className="text-[15px] font-semibold">👤 Signed in as {session.data.actor.name}</Label>
+            {session.data.actor.role === "parent" && <ChangePasswordForm />}
+            <SignOutButton className="w-full h-12 text-base" />
+          </CardContent>
+        </Card>
+      )}
     </>
   );
 }

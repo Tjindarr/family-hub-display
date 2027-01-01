@@ -85,10 +85,8 @@ export function demoTibberData(requestedDays: number, now = new Date()): TibberD
   };
 }
 
-export async function tibberRequest(path: string, dashboardToken: string, signal?: AbortSignal) {
-  const response = await fetch(`/api/tibber/${path}`, {
-    headers: { Authorization: `Bearer ${dashboardToken}` }, signal,
-  });
+export async function tibberRequest(path: string, signal?: AbortSignal) {
+  const response = await fetch(`/api/tibber/${path}`, { signal });
   if (!(response.headers.get("content-type") || "").includes("application/json")) {
     throw new Error("Direct Tibber data requires the updated HomeDash Docker server. Use demo data in the preview.");
   }

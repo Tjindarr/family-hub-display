@@ -550,6 +550,8 @@ export interface PersonEntityConfig {
 export interface DashboardConfig {
   haUrl: string;
   haToken: string;
+  /** Set by the container: a Home Assistant token is saved there. The token itself never reaches the browser. */
+  haTokenConfigured?: boolean;
   refreshInterval: number;
   calendarEntities: string[];
   calendarEntityConfigs: CalendarEntityConfig[];
