@@ -9,3 +9,5 @@
 - [ ] Verify agent access on the real Unraid container — waits on the owner updating the container and setting `MCP_API_TOKEN`.
 
 - [x] Refresh main/mobile layout editor with focused controls, drag feedback and undo/redo; verify both views.
+
+- [x] Overhaul settings navigation, focused editors and phone usability; verify navigation and saving.

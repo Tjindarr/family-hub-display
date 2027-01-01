@@ -9,3 +9,4 @@
 - Keep Tibber headers shrink-free and its chart flexibly sized with zero minimum height; use the configured chart height as a natural-size preference so grouped cards can shrink without overflowing.
 - Serve MCP from the Express server (`mcp-server.cjs`, `POST /mcp`), not a hosted function, because the data lives in `/data` and the HA cache inside the container; it stays off unless `MCP_API_TOKEN` is set and uses that dedicated key.
 - MCP tools never return or accept stored credentials and offer no Home Assistant device control; register chore and push-test endpoints with `route()` so agents and the web app run the same handlers.
+- Mount the settings session only while open, and mount one selected settings editor at a time; keep draft values in the parent so navigation never discards edits.
