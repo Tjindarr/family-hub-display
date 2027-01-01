@@ -17,3 +17,6 @@
 
 - [x] Safe updates: server packages locked, reproducible Docker build, security fixes, compatible updates, GitHub checks, docs.
 - [ ] Verify the new Docker image — waits on the GitHub build for `dev` and the owner updating the Unraid test container.
+
+- [x] Tibber Overview widget: sections for prices, cheapest time, usage history, optional Pulse, solar export and battery; main and mobile settings, demo data, docs, tests.
+- [ ] Verify Tibber Overview with real account data and a working Pulse — waits on the owner updating the container and the Pulse coming back online.

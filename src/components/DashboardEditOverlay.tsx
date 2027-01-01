@@ -134,14 +134,14 @@ export default function DashboardEditOverlay({ allWidgetIds, config, onSave, ren
   const requestCancel = () => dirty ? setConfirmCancel(true) : setEditMode(false);
   const getName = (id: string) => {
     const prefix = id.split("_")[0];
-    const collectionKeys: Record<string, string> = { general: "generalSensors", sensorgrid: "sensorGrids", action: "actionWidgets", cameragrid: "cameraGrids", parcel: "parcelWidgets", tibber: "tibberWidgets", power: "powerFlows", energy: "energyFlows", rss: "rssFeeds", vehicle: "vehicles" };
+    const collectionKeys: Record<string, string> = { general: "generalSensors", sensorgrid: "sensorGrids", action: "actionWidgets", cameragrid: "cameraGrids", parcel: "parcelWidgets", tibber: "tibberWidgets", tibberoverview: "tibberOverviews", power: "powerFlows", energy: "energyFlows", rss: "rssFeeds", vehicle: "vehicles" };
     const key = collectionKeys[prefix];
     const collections = key ? [(config.mobileDashboard as any)?.[key], (config as any)[key]].filter(Array.isArray) : [];
     for (const collection of collections) {
       const item = collection.find((w: any) => w && typeof w === "object" && w.id && (id === w.id || id.endsWith(`_${w.id}`)));
       if (item && (item.label || item.name)) return item.label || item.name;
     }
-    const friendly: Record<string, string> = { electricity: "Electricity prices", photos: "Photos", foodmenu: "Food menu", sensorgrid: "Sensor grid", cameragrid: "Camera grid", general: "Sensor", power: "Power flow", energy: "Energy flow", temp: "Temperature", rss: "News", action: "Quick actions" };
+    const friendly: Record<string, string> = { electricity: "Electricity prices", photos: "Photos", foodmenu: "Food menu", sensorgrid: "Sensor grid", cameragrid: "Camera grid", general: "Sensor", tibberoverview: "Tibber overview", power: "Power flow", energy: "Energy flow", temp: "Temperature", rss: "News", action: "Quick actions" };
     const text = friendly[prefix] ?? prefix.charAt(0).toUpperCase() + prefix.slice(1);
     const peers = state.widgetOrder.filter(w => w.split("_")[0] === prefix);
     return peers.length > 1 ? `${text} ${peers.indexOf(id) + 1}` : text;

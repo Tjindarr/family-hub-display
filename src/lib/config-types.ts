@@ -340,6 +340,29 @@ export interface TibberWidgetConfig {
   demoMode?: boolean;
 }
 
+export interface TibberOverviewConfig {
+  id: string;
+  label: string;
+  homeId: string;
+  /** Enabled sections in display order; see TIBBER_OVERVIEW_SECTIONS in lib/tibber-overview. */
+  sections?: string[];
+  priceResolution?: "quarter" | "hourly"; // default hourly
+  includeTomorrow?: boolean;              // default true
+  chartHeight?: number;                   // px, default 110
+  cheapestHours?: number;                 // 1–6, default 2
+  usePulse?: boolean;                     // live readings from Tibber Pulse/Watty
+  showPhases?: boolean;                   // per-phase current/voltage in the live section
+  batterySocEntity?: string;              // Home Assistant, %
+  batteryPowerEntity?: string;            // Home Assistant, W
+  batteryPowerSign?: "charge_positive" | "discharge_positive"; // default discharge_positive
+  priceColor?: string;
+  usageColor?: string;
+  costColor?: string;
+  exportColor?: string;
+  valueFontSize?: number;
+  demoMode?: boolean;
+}
+
 export interface PowerFlowDeviceConfig {
   entityId: string;        // power sensor in W
   label: string;
@@ -448,6 +471,7 @@ export interface MobileDashboardConfig {
   parcelWidgets?: ParcelWidgetConfig[];
   powerFlows?: PowerFlowConfig[];
   tibberWidgets?: TibberWidgetConfig[];
+  tibberOverviews?: TibberOverviewConfig[];
   energyFlows?: EnergyFlowConfig[];
   personEntities?: PersonEntityConfig[];
   temperatureEntities?: TemperatureEntityConfig[];
@@ -609,6 +633,7 @@ export interface DashboardConfig {
   parcelWidgets?: ParcelWidgetConfig[];
   powerFlows?: PowerFlowConfig[];
   tibberWidgets?: TibberWidgetConfig[];
+  tibberOverviews?: TibberOverviewConfig[];
   energyFlows?: EnergyFlowConfig[];
   mobileLayout: MobileLayoutConfig;
   mobileDashboard?: MobileDashboardConfig;

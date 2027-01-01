@@ -30,6 +30,7 @@ const CARD_DETAILS: Record<string, { icon: string; description: string }> = {
   "Camera Grids": { icon: "mdi:cctv", description: "Show camera snapshots with a refresh interval you choose." },
   "Parcels": { icon: "mdi:package-variant-closed", description: "Track incoming deliveries and their latest updates." },
   "Tibber": { icon: "mdi:chart-bar", description: "Show current electricity price, daily usage and monthly cost." },
+  "Tibber Overview": { icon: "mdi:home-lightning-bolt-outline", description: "Prices ahead, cheapest time, usage history and optional live Pulse, solar and battery." },
   "Power Flow": { icon: "mdi:flash-outline", description: "Monitor device power use, top consumers and optional energy history." },
   "Energy Flow (Solar / Battery / Grid)": { icon: "mdi:solar-power-variant-outline", description: "See power moving between solar panels, battery, grid and home." },
   "Grid": { icon: "mdi:grid", description: "Set mobile grid columns and whether widget heights stay locked." },

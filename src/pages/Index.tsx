@@ -48,6 +48,7 @@ import WallpaperBackground from "@/components/WallpaperBackground";
 
 
 // Lazy-load heavy components not needed in kiosk mode
+const TibberOverviewWidget = lazy(() => import("@/components/TibberOverviewWidget"));
 const ConfigPanel = lazy(() => import("@/components/ConfigPanel"));
 const ConnectionStatus = lazy(() => import("@/components/ConnectionStatus"));
 const DashboardEditOverlay = lazy(() => import("@/components/DashboardEditOverlay"));
@@ -81,6 +82,7 @@ function getDefaultWidgetIds(
   powerFlowIds: string[] = [],
   energyFlowIds: string[] = [],
   tibberIds: string[] = [],
+  tibberOverviewIds: string[] = [],
 ): string[] {
   return [
     ...getTempGroupIds(tempEntities),
@@ -98,6 +100,7 @@ function getDefaultWidgetIds(
     ...powerFlowIds.map((id) => `power_${id}`),
     ...energyFlowIds.map((id) => `energy_${id}`),
     ...tibberIds.map((id) => `tibber_${id}`),
+    ...tibberOverviewIds.map((id) => `tibberoverview_${id}`),
     ...parcelIds.map((id) => `parcel_${id}`),
     ...rssIds.map((id) => `rss_${id}`),
     ...(hasNotifications ? ["notifications"] : []),
@@ -320,6 +323,13 @@ const Index = () => {
     }
     return config.tibberWidgets || [];
   }, [isKiosk, isDemo, config.tibberWidgets]);
+
+  const effectiveTibberOverviews = useMemo(() => {
+    if (!isKiosk && isDemo && !(config.tibberOverviews || []).length) {
+      return [{ id: "demo_tibber_overview", label: "Tibber Overview", homeId: "", usePulse: true, showPhases: true, sections: ["price", "priceChart", "cheapest", "today", "live", "hourly", "month", "months", "solar", "battery", "home"] }];
+    }
+    return config.tibberOverviews || [];
+  }, [isKiosk, isDemo, config.tibberOverviews]);
 
   // Inject demo power flow
   const effectivePowerFlows = useMemo(() => {
@@ -648,6 +658,7 @@ const Index = () => {
         "action_demo_actions",
         "power_demo_power_flow",
         "tibber_demo_tibber",
+        "tibberoverview_demo_tibber_overview",
         "energy_demo_energy_flow",
         "cameragrid_demo_cameras",
         "chores",
@@ -674,10 +685,11 @@ const Index = () => {
         chores: { colSpan: 2, row: 7, rowSpan: 1 },
         parcel_demo_parcels: { colSpan: 2, row: 8, rowSpan: 1 },
         vehicle_demo_vehicle: { colSpan: 2, row: 8, rowSpan: 1 },
-        tibber_demo_tibber: { colSpan: 4, row: 10, rowSpan: 1 },
+        tibber_demo_tibber: { colSpan: 2, row: 10, rowSpan: 1 },
+        tibberoverview_demo_tibber_overview: { colSpan: 2, row: 10, rowSpan: 1 },
         rss_demo_rss: { colSpan: 4, row: 9, rowSpan: 1 },
       } as Record<string, any>,
-      rowHeights: { 1: 220, 2: 240, 3: 280, 4: 220, 5: 220, 6: 260, 7: 260, 8: 240, 9: 200, 10: 260 } as Record<number, number>,
+      rowHeights: { 1: 220, 2: 240, 3: 280, 4: 220, 5: 220, 6: 260, 7: 260, 8: 240, 9: 200, 10: 1080 } as Record<number, number>,
     };
   }, [isDemo, config.widgetOrder]);
 
@@ -717,6 +729,7 @@ const Index = () => {
       powerFlowIds,
       energyFlowIds,
       effectiveTibberWidgets.map((w) => w.id),
+      effectiveTibberOverviews.map((w) => w.id),
     );
     const order = demoLayout?.widgetOrder || config.widgetOrder;
     if (order && order.length > 0) {
@@ -738,6 +751,7 @@ const Index = () => {
     hasPollen,
     config.foodMenuConfig,
     effectiveTibberWidgets,
+    effectiveTibberOverviews,
   ]);
 
   const getWidgetGroup = (id: string) => effectiveWidgetLayouts[id]?.widgetGroup || "";
@@ -857,6 +871,10 @@ const Index = () => {
       const cfg = effectiveTibberWidgets.find((w) => `tibber_${w.id}` === id);
       return cfg ? <TibberWidget config={cfg} fontSizes={fs} demoMode={isDemo} /> : null;
     }
+    if (id.startsWith("tibberoverview_")) {
+      const cfg = effectiveTibberOverviews.find((w) => `tibberoverview_${w.id}` === id);
+      return cfg ? <Suspense fallback={null}><TibberOverviewWidget config={cfg} fontSizes={fs} demoMode={isDemo} getState={getCachedState} /></Suspense> : null;
+    }
     if (id.startsWith("power_")) {
       const pid = id.replace("power_", "");
       const pcfg = effectivePowerFlows.find((p) => p.id === pid);
@@ -909,7 +927,7 @@ const Index = () => {
     if (id === "photos" || id === "food_menu") return 2;
     if (id.startsWith("power_")) return 2;
     if (id.startsWith("energy_")) return 2;
-    if (id.startsWith("tibber_")) return 2;
+    if (id.startsWith("tibber_") || id.startsWith("tibberoverview_")) return 2;
     return 1;
   };
 

@@ -47,6 +47,7 @@ import { Settings as SettingsIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { MobileDashboardConfig, DashboardConfig } from "@/lib/config";
 
+const TibberOverviewWidget = lazy(() => import("@/components/TibberOverviewWidget"));
 const ConfigPanel = lazy(() => import("@/components/ConfigPanel"));
 const DashboardEditOverlay = lazy(() => import("@/components/DashboardEditOverlay"));
 
@@ -111,6 +112,7 @@ export default function MobilePage() {
     vehicles: [...(config.vehicles || []), ...mobileDash.vehicles],
     parcelWidgets: [...(config.parcelWidgets || []), ...(mobileDash.parcelWidgets || [])],
     tibberWidgets: [...(config.tibberWidgets || []), ...(mobileDash.tibberWidgets || [])],
+    tibberOverviews: [...(config.tibberOverviews || []), ...(mobileDash.tibberOverviews || [])],
     powerFlows: [...(config.powerFlows || []), ...((mobileDash as any).powerFlows || [])],
     energyFlows: [...(config.energyFlows || []), ...((mobileDash as any).energyFlows || [])],
     personEntities: [...(config.personEntities || []), ...(mobileDash.personEntities || [])],
@@ -280,6 +282,10 @@ export default function MobilePage() {
     if (id.startsWith("tibber_")) {
       const cfg = (viewConfig.tibberWidgets || []).find((w) => `tibber_${w.id}` === id);
       return cfg ? <TibberWidget config={cfg} fontSizes={widgetFs} /> : null;
+    }
+    if (id.startsWith("tibberoverview_")) {
+      const cfg = (viewConfig.tibberOverviews || []).find((w) => `tibberoverview_${w.id}` === id);
+      return cfg ? <Suspense fallback={null}><TibberOverviewWidget config={cfg} fontSizes={widgetFs} getState={getCachedState} /></Suspense> : null;
     }
     if (id.startsWith("power_")) {
       const pid = id.replace("power_", "");

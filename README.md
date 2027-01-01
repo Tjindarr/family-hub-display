@@ -617,6 +617,28 @@ The **Tibber** widget connects directly to Tibber, without Home Assistant sensor
 
 This uses [Tibber's GraphQL API](https://developer.tibber.com/docs/reference), which provides household consumption and daily costs. The newer [Data API](https://data-api.tibber.com/docs/) focuses on devices and prices and does not document the household daily-cost history needed here. Requests are cached for five minutes and the Tibber token stays on the Docker server. The frontend-only preview shows mock data; live requests require the updated Docker server and your token.
 
+#### Tibber Overview
+
+**Tibber Overview** is a second widget, made for the mobile dashboard and also available on the main one. It uses the same `TIBBER_API_TOKEN` and shows everything Tibber reports for your home in sections you switch on, off and reorder:
+
+| Section | Shows | Needs |
+|---|---|---|
+| Price now | Current price, cheap/normal/expensive marker, energy and tax split | — |
+| Prices today and tomorrow | Chart per hour or quarter-hour, today's low/average/high, current time marked | — |
+| Cheapest time | Cheapest upcoming period of 1–6 hours (includes tomorrow once published) | — |
+| Today | kWh and cost so far | Pulse for live figures, otherwise the hours Tibber has reported |
+| Hourly usage | Bars per hour, today and yesterday | — |
+| This month | kWh, cost, average per day, last month | — |
+| Months | kWh and cost for the last 12 months | — |
+| Live power | Power now, today's lowest/average/peak, optional per-phase current and voltage, signal | Tibber Pulse or Watty |
+| Solar export | Power sent to the grid now, exported kWh and earnings today, this month and per day | Live figures need Pulse; history needs a meter that reports production |
+| Battery | Charge level and charging/discharging power | Two Home Assistant sensors |
+| Home details | Grid company, price area, main fuse, estimated yearly usage | — |
+
+Pulse, solar and battery are off by default. With **Tibber Pulse (live readings)** on, HomeDash keeps one live connection to Tibber per home while a dashboard showing the widget is open, and closes it a minute after the last one closes. If the Pulse is offline the live parts show *Live readings unavailable* and the rest keeps working; nothing is estimated in their place. Solar is labelled *Exported to grid* because Tibber only knows what your meter sends out, not total panel output. Tibber's personal access token has no battery information, so the battery section reads Home Assistant sensors.
+
+Add it under **Settings → Widgets → Tibber Overview**, or **Mobile → Mobile-only Tibber Overview** for a widget that only exists on `/mobile`.
+
 **Cost caveat:** The daily cost line and monthly totals use Tibber's reported `cost`, not today's price multiplied by historical usage. This is energy cost, not a complete electricity bill including all network/fixed charges. Recent readings may be delayed by Tibber; unavailable prices or daily readings are shown as missing, not zero.
 
 ---

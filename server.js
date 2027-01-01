@@ -243,6 +243,127 @@ async function fetchTibberHomeData() {
   return viewer.homes || [];
 }
 
+// ── Tibber Overview: prices, hourly/daily/monthly usage, optional production ──
+const TIBBER_HOME_ID = /^[a-zA-Z0-9-]{1,80}$/;
+const TIBBER_PRICE_FIELDS = "total energy tax startsAt currency level";
+const TIBBER_USAGE_FIELDS = "nodes { from to consumption cost currency }";
+const TIBBER_PRODUCTION_FIELDS = "nodes { from to production profit currency }";
+function tibberError(err) {
+  return { error: err.name === "TimeoutError" ? "Tibber took too long to respond. Try again." : err.message };
+}
+
+app.get("/api/tibber/homes/:homeId/overview", async (req, res) => {
+  if (!authorizeTibber(req, res)) return;
+  const homeId = req.params.homeId;
+  if (!TIBBER_HOME_ID.test(homeId)) return res.status(400).json({ error: "Choose a valid Tibber home ID." });
+  try {
+    const viewer = await queryTibber(`query HomeDashOverview($id: ID!) {
+      viewer { home(id: $id) {
+        id appNickname timeZone mainFuseSize address { address1 }
+        features { realTimeConsumptionEnabled }
+        meteringPointData { gridCompany priceAreaCode estimatedAnnualConsumption }
+        currentSubscription { priceInfo(resolution: QUARTER_HOURLY) { current { ${TIBBER_PRICE_FIELDS} } today { ${TIBBER_PRICE_FIELDS} } tomorrow { ${TIBBER_PRICE_FIELDS} } } }
+        hourly: consumption(resolution: HOURLY, last: 48) { ${TIBBER_USAGE_FIELDS} }
+        daily: consumption(resolution: DAILY, last: 62) { ${TIBBER_USAGE_FIELDS} }
+        monthly: consumption(resolution: MONTHLY, last: 13) { ${TIBBER_USAGE_FIELDS} }
+      } }
+    }`, { id: homeId }, `overview:${homeId}`);
+    if (!viewer.home) return res.status(404).json({ error: "This Tibber home is unavailable to your token." });
+    const home = { ...viewer.home };
+    if (req.query.production === "1") {
+      // Asked separately: a home whose meter reports no production must not fail prices and usage.
+      try {
+        const production = await queryTibber(`query HomeDashProduction($id: ID!) {
+          viewer { home(id: $id) {
+            productionDaily: production(resolution: DAILY, last: 62) { ${TIBBER_PRODUCTION_FIELDS} }
+            productionMonthly: production(resolution: MONTHLY, last: 13) { ${TIBBER_PRODUCTION_FIELDS} }
+          } }
+        }`, { id: homeId }, `production:${homeId}`);
+        home.productionDaily = production.home?.productionDaily || null;
+        home.productionMonthly = production.home?.productionMonthly || null;
+      } catch { home.productionDaily = null; home.productionMonthly = null; }
+    }
+    res.json(home);
+  } catch (err) { res.status(502).json(tibberError(err)); }
+});
+
+// ── Tibber live readings (Pulse/Watty) ──
+// One upstream subscription per home, opened by the first poll and closed a minute after the last one.
+// Reconnects only happen on a poll, after a growing delay, as Tibber's API terms require.
+const tibberLive = new Map();
+const TIBBER_LIVE_FIELDS = "timestamp power accumulatedConsumption accumulatedCost accumulatedProduction accumulatedReward accumulatedConsumptionLastHour currency minPower averagePower maxPower powerProduction voltagePhase1 voltagePhase2 voltagePhase3 currentL1 currentL2 currentL3 signalStrength";
+function closeTibberLive(state, retry) {
+  state.connected = false;
+  const socket = state.socket;
+  state.socket = null;
+  if (socket) { try { socket.terminate(); } catch { /* already closed */ } }
+  if (retry) {
+    state.attempts += 1;
+    state.retryAt = Date.now() + Math.min(5 * 60_000, 5000 * 2 ** state.attempts) + Math.floor(Math.random() * 3000);
+  }
+}
+async function connectTibberLive(homeId, state) {
+  state.connecting = true;
+  try {
+    const viewer = await queryTibber("query HomeDashLive($id: ID!) { viewer { websocketSubscriptionUrl home(id: $id) { features { realTimeConsumptionEnabled } } } }", { id: homeId }, `live-info:${homeId}`);
+    state.available = !!viewer.home?.features?.realTimeConsumptionEnabled && /^wss:\/\//.test(viewer.websocketSubscriptionUrl || "");
+    if (!state.available) { state.retryAt = Date.now() + 5 * 60_000; return; }
+    const socket = new WebSocket(viewer.websocketSubscriptionUrl, "graphql-transport-ws", { headers: { "User-Agent": "HomeDash/1.0" }, handshakeTimeout: 15000 });
+    state.socket = socket;
+    const send = (message) => { if (state.socket === socket && socket.readyState === 1) socket.send(JSON.stringify(message)); };
+    socket.on("open", () => send({ type: "connection_init", payload: { token: process.env.TIBBER_API_TOKEN } }));
+    socket.on("message", (raw) => {
+      let message;
+      try { message = JSON.parse(String(raw)); } catch { return; }
+      if (message.type === "connection_ack") {
+        send({ id: "live", type: "subscribe", payload: { query: `subscription { liveMeasurement(homeId: "${homeId}") { ${TIBBER_LIVE_FIELDS} } }` } });
+      } else if (message.type === "ping") {
+        send({ type: "pong" });
+      } else if (message.type === "next" && message.payload?.data?.liveMeasurement) {
+        state.reading = message.payload.data.liveMeasurement;
+        state.receivedAt = Date.now();
+        state.connected = true;
+        state.attempts = 0;
+      } else if (message.type === "error" || message.type === "complete") {
+        if (state.socket === socket) closeTibberLive(state, true);
+      }
+    });
+    socket.on("error", () => { if (state.socket === socket) closeTibberLive(state, true); });
+    socket.on("close", () => { if (state.socket === socket) closeTibberLive(state, true); });
+  } catch {
+    closeTibberLive(state, true);
+  } finally { state.connecting = false; }
+}
+function pollTibberLive(homeId) {
+  let state = tibberLive.get(homeId);
+  if (!state) {
+    if (tibberLive.size >= 5) return null;
+    state = { socket: null, connecting: false, connected: false, available: null, reading: null, receivedAt: 0, attempts: 0, retryAt: 0, lastPoll: 0 };
+    state.idle = setInterval(() => {
+      if (Date.now() - state.lastPoll < 60_000) return;
+      clearInterval(state.idle);
+      closeTibberLive(state, false);
+      tibberLive.delete(homeId);
+    }, 15_000);
+    if (state.idle.unref) state.idle.unref();
+    tibberLive.set(homeId, state);
+  }
+  state.lastPoll = Date.now();
+  if (!state.socket && !state.connecting && Date.now() >= state.retryAt) connectTibberLive(homeId, state);
+  return state;
+}
+
+app.get("/api/tibber/homes/:homeId/live", (req, res) => {
+  if (!authorizeTibber(req, res)) return;
+  const homeId = req.params.homeId;
+  if (!TIBBER_HOME_ID.test(homeId)) return res.status(400).json({ error: "Choose a valid Tibber home ID." });
+  const state = pollTibberLive(homeId);
+  if (!state) return res.status(429).json({ error: "Too many Tibber homes are being watched live. Try again in a minute." });
+  // A reading older than two minutes is no longer "live": report none rather than a stale value.
+  const fresh = state.reading && Date.now() - state.receivedAt < 120_000;
+  res.json({ available: state.available, connected: state.connected && !!fresh, reading: fresh ? state.reading : null });
+});
+
 // --- Config API ---
 // The saved Home Assistant token stays in the container: browsers only learn whether one is configured.
 function publicConfig(config) {
