@@ -13,10 +13,10 @@ describe("focused settings navigation", () => {
     </SettingsSections></MemoryRouter>);
     expect(mounted).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Tibber" }));
-    expect(screen.getByLabelText("Tibber")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Weather")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Tibber" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Weather" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "All widget types" }));
-    expect(screen.queryByLabelText("Tibber")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Tibber" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Weather" })).toBeInTheDocument();
   });
   it("filters section names without searching private field values", () => {
