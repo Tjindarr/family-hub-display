@@ -1,3 +1,4 @@
+import { hasFoodMenu } from "@/lib/food-menu";
 import { canManageSettings, useSession } from "@/lib/access";
 import { useMemo, useEffect, useState, lazy, Suspense } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -713,7 +714,7 @@ const Index = () => {
   // Resolve ordered widget IDs
   const effectiveWidgetLayouts = demoLayout?.widgetLayouts || config.widgetLayouts || {};
   const allWidgetIds = useMemo(() => {
-    const hasFoodMenu = !!(config.foodMenuConfig?.calendarEntity || config.foodMenuConfig?.skolmatenEntity);
+    const hasMenu = hasFoodMenu(config.foodMenuConfig);
     const defaults = getDefaultWidgetIds(
       config.temperatureEntities,
       personCount,
@@ -723,7 +724,7 @@ const Index = () => {
       hasNotifications,
       vehicleIds,
       hasPollen,
-      hasFoodMenu || isDemo,
+      hasMenu || isDemo,
       actionWidgetIds,
       cameraGridIds,
       parcelIds,
@@ -817,6 +818,7 @@ const Index = () => {
           loading={menuLoading}
           fontSizes={fs}
           displayMode={config.foodMenuConfig?.displayMode}
+          schoolLayout={config.foodMenuConfig?.schoolLayout}
           style={config.foodMenuConfig?.style}
           showTitle={config.foodMenuConfig?.showTitle !== false}
         />

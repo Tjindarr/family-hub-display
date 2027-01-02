@@ -207,6 +207,7 @@ export default function MobilePage() {
           loading={menuLoading}
           fontSizes={widgetFs}
           displayMode={viewConfig.foodMenuConfig?.displayMode}
+          schoolLayout={viewConfig.foodMenuConfig?.schoolLayout}
           style={viewConfig.foodMenuConfig?.style}
           showTitle={viewConfig.foodMenuConfig?.showTitle !== false}
         />

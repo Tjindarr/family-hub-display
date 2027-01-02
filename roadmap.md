@@ -20,3 +20,5 @@
 
 - [x] Tibber Overview widget: sections for prices, cheapest time, usage history, optional Pulse, solar export and battery; main and mobile settings, demo data, docs, tests.
 - [ ] Verify Tibber Overview with real account data and a working Pulse — waits on the owner updating the container and the Pulse coming back online.
+
+- [x] Food Menu: two schools in one view, modern styling, switchable together/column arrangements and Normal/Compact/More compact choices; verify main/mobile settings and rendering.
