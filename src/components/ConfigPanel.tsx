@@ -2921,6 +2921,7 @@ function WidgetStyleControls({ style, onChange, fields }: {
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
                   <Switch
+                    aria-label="Enable HomeChores widget"
                     checked={choreWidgetConfig.enabled}
                     onCheckedChange={(checked) => setChoreWidgetConfig((prev) => ({ ...prev, enabled: checked }))}
                   />

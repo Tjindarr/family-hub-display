@@ -16,6 +16,7 @@ import NotificationWidget from "@/components/NotificationWidget";
 import VehicleWidget from "@/components/VehicleWidget";
 import PollenWidget from "@/components/PollenWidget";
 import ChoreWidget from "@/components/ChoreWidget";
+import { isChoreWidgetEnabled } from "@/lib/chore-widget-visibility";
 import ActionWidget from "@/components/ActionWidget";
 import CameraGridWidget from "@/components/CameraGridWidget";
 import ParcelWidget from "@/components/ParcelWidget";
@@ -915,7 +916,7 @@ const Index = () => {
     if (id === "pollen") {
       return <PollenWidget data={pollenData} loading={pollenLoading} pollenConfig={effectivePollenConfig} />;
     }
-    if (id === "chores" && (isDemo || config.enableChores || config.choreWidgetConfig?.enabled)) {
+    if (id === "chores" && (isDemo || isChoreWidgetEnabled(config))) {
       return <ChoreWidget config={config.choreWidgetConfig} demoData={demoChoresData} />;
     }
     return null;

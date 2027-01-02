@@ -42,6 +42,7 @@ import NotificationWidget from "@/components/NotificationWidget";
 import VehicleWidget from "@/components/VehicleWidget";
 import PollenWidget from "@/components/PollenWidget";
 import ChoreWidget from "@/components/ChoreWidget";
+import { isChoreWidgetEnabled } from "@/lib/chore-widget-visibility";
 
 import { Settings as SettingsIcon } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -212,7 +213,7 @@ export default function MobilePage() {
       );
     if (id === "notifications") return <NotificationWidget notifications={notifications} loading={notifLoading} />;
     if (id === "pollen") return <PollenWidget data={pollenData} loading={pollenLoading} pollenConfig={viewConfig.pollenConfig} />;
-    if (id === "chores" && (viewConfig.enableChores || viewConfig.choreWidgetConfig?.enabled))
+    if (id === "chores" && isChoreWidgetEnabled(viewConfig))
       return <ChoreWidget config={viewConfig.choreWidgetConfig} />;
     if (id.startsWith("temp_group_")) {
       const groupNum = parseInt(id.split("_")[2], 10);
