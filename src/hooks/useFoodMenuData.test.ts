@@ -28,6 +28,15 @@ describe("school menu loading", () => {
     expect(client.getCalendarEvents.mock.calls[0][0]).toBe("calendar.north");
     expect(result.current.menuDays[0].schools).toEqual([{ name: "North", meals: ["Pasta"] }, { name: "South", meals: ["Soup"] }]);
   });
+  it("leaves school names blank when the settings leave them empty", async () => {
+    client.getCalendarEvents.mockResolvedValue([{ start: { date: today() }, summary: "Pasta" }]);
+    client.getState.mockResolvedValue({ attributes: { calendar: { [today()]: [{ dish: "Soup" }] } } });
+    const config = testConfig();
+    config.foodMenuConfig = { ...config.foodMenuConfig, schoolName: "   ", secondSchool: { ...config.foodMenuConfig.secondSchool!, name: "" } };
+    const { result } = renderHook(() => useFoodMenuData(config));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.menuDays[0].schools).toEqual([{ name: "", meals: ["Pasta"] }, { name: "", meals: ["Soup"] }]);
+  });
   it("keeps the first school visible when the second school request fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     client.getCalendarEvents.mockResolvedValue([{ start: { date: today() }, summary: "Pasta" }]);

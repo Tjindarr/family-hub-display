@@ -707,7 +707,9 @@ export function useFoodMenuData(config: DashboardConfig) {
       demo ? Promise.resolve(mock()) : fetchSchool(fc || {}),
       fc?.secondSchool ? (demo ? Promise.resolve(mock(true)) : fetchSchool(fc.secondSchool)) : Promise.resolve([]),
     ]);
-    setDays(fc?.secondSchool ? mergeSchoolMenus(first, second, [fc.schoolName || "School 1", fc.secondSchool.name || "School 2"], count) : first.map(day => fc?.schoolName ? { ...day, schools: [{ name: fc.schoolName, meals: day.meals }] } : day));
+    const firstName = fc?.schoolName?.trim() || "";
+    const secondName = fc?.secondSchool?.name?.trim() || "";
+    setDays(fc?.secondSchool ? mergeSchoolMenus(first, second, [firstName, secondName], count) : first.map(day => firstName ? { ...day, schools: [{ name: firstName, meals: day.meals }] } : day));
     setLoading(false);
   }, [config]);
 
