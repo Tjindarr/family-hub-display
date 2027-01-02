@@ -1,12 +1,9 @@
 import { format, isToday, isTomorrow, parseISO } from "date-fns";
-import { UtensilsCrossed } from "lucide-react";
+import { Icon } from "@iconify/react";
 import type { ResolvedFontSizes } from "@/lib/fontSizes";
 import type { FoodMenuStyleConfig, FoodMenuDisplayMode } from "@/lib/config";
-
-export interface FoodMenuDay {
-  date: string;
-  meals: string[];
-}
+import type { FoodMenuDay } from "@/lib/food-menu";
+export type { FoodMenuDay } from "@/lib/food-menu";
 
 interface FoodMenuWidgetProps {
   days: FoodMenuDay[];
@@ -15,123 +12,43 @@ interface FoodMenuWidgetProps {
   displayMode?: FoodMenuDisplayMode;
   style?: FoodMenuStyleConfig;
   showTitle?: boolean;
+  schoolLayout?: "together" | "columns";
 }
 
-function getDayLabel(dateStr: string): string {
-  const date = parseISO(dateStr);
-  if (isToday(date)) return "Today";
-  if (isTomorrow(date)) return "Tomorrow";
-  return format(date, "EEEE");
+function getDayLabel(date: string, short: boolean) {
+  const parsed = parseISO(date);
+  if (isToday(parsed)) return "Today";
+  if (isTomorrow(parsed)) return "Tomorrow";
+  return format(parsed, short ? "EEE" : "EEEE");
 }
 
-function getShortDate(dateStr: string): string {
-  return format(parseISO(dateStr), "d/M");
-}
-
-export default function FoodMenuWidget({ days, loading, fontSizes, displayMode, style, showTitle = true }: FoodMenuWidgetProps) {
+export default function FoodMenuWidget({ days, loading, fontSizes, displayMode = "compact", style, showTitle = true, schoolLayout = "together" }: FoodMenuWidgetProps) {
   const fs = fontSizes || { label: 10, heading: 12, body: 14, value: 18 };
-  const mode = displayMode || "compact";
   const s = style || {} as Partial<FoodMenuStyleConfig>;
-
+  const normal = displayMode === "normal" || displayMode === "menu";
+  const tight = displayMode === "more-compact";
   const daySize = s.dayFontSize || fs.heading;
   const dateSize = s.dateFontSize || fs.label;
-  const mealSize = s.mealFontSize || fs.body;
-  const dayColor = s.dayColor || undefined;
-  const dateColor = s.dateColor || undefined;
-  const mealColor = s.mealColor || undefined;
-  const dayFont = s.dayFont || undefined;
-  const mealFont = s.mealFont || undefined;
-
-  return (
-    <div className="widget-card h-full flex flex-col">
-      {showTitle && (
-        <div className="flex items-center gap-2 mb-3">
-          <UtensilsCrossed className="h-4 w-4 text-primary" />
-          <span className="font-medium uppercase tracking-wider text-primary/70" style={{ fontSize: fs.heading }}>Menu</span>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="space-y-2">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-8 animate-pulse rounded bg-muted" />
-          ))}
-        </div>
-      ) : days.length === 0 ? (
-        <p className="text-muted-foreground" style={{ fontSize: fs.body }}>No meals planned</p>
-      ) : mode === "menu" ? (
-        /* Restaurant / Menu Style */
-        <div className="space-y-3 flex-1 overflow-y-auto">
-          {days.map((day, i) => (
-            <div
-              key={i}
-              className="rounded-lg border border-border/50 bg-muted/30 px-3 py-2 transition-colors hover:bg-muted/60"
-            >
-              <div className="flex items-center justify-center gap-2 mb-1.5 border-b border-border/30 pb-1.5">
-                <span
-                  className="font-semibold uppercase tracking-wider text-primary/80"
-                  style={{ fontSize: daySize, color: dayColor, fontFamily: dayFont }}
-                >
-                  {getDayLabel(day.date)}
-                </span>
-                <span
-                  className="text-muted-foreground"
-                  style={{ fontSize: dateSize, color: dateColor }}
-                >
-                  {getShortDate(day.date)}
-                </span>
+  const mealSize = s.mealFontSize || (tight ? Math.max(11, fs.body - 1) : fs.body);
+  return <section aria-label="School food menu" className="widget-card h-full min-h-0 min-w-0 flex flex-col overflow-hidden">
+    {showTitle && <div className={`flex items-center gap-2 shrink-0 ${normal ? "mb-2" : "mb-1"}`}><Icon icon="mdi:silverware-fork-knife" className="h-4 w-4 text-primary" /><span className="font-semibold text-primary/80" style={{ fontSize: fs.heading }}>Menu</span></div>}
+    {loading ? <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-8 animate-pulse rounded bg-muted" />)}</div> : days.length === 0 ? <p className="text-muted-foreground" style={{ fontSize: fs.body }}>No meals planned</p> : <div className={`flex-1 min-h-0 overflow-y-auto min-w-0 ${normal ? "space-y-2" : tight ? "space-y-0.5" : "space-y-1"}`}>
+      {days.map(day => <article key={day.date} className={`min-w-0 rounded-lg ${isToday(parseISO(day.date)) ? "bg-primary/10" : "bg-muted/20"} ${normal ? "p-2" : tight ? "px-1 py-0.5" : "p-1"}`}>
+        <div className={normal ? "min-w-0" : "flex items-start gap-2 min-w-0"}>
+          <div className={`${normal ? "flex items-baseline gap-2 mb-1" : "shrink-0 w-20"} min-w-0`}>
+            <span className="font-semibold text-primary/80 break-words" style={{ fontSize: daySize, color: s.dayColor || undefined, fontFamily: s.dayFont || undefined }}>{getDayLabel(day.date, tight)}</span>
+            <span className={`${normal ? "" : "block"} text-muted-foreground`} style={{ fontSize: dateSize, color: s.dateColor || undefined }}>{format(parseISO(day.date), "d/M")}</span>
+          </div>
+          <div className={`flex-1 min-w-0 ${schoolLayout === "columns" && (day.schools?.length || 0) > 1 ? "grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))]" : normal ? "space-y-2" : tight ? "space-y-0.5" : "space-y-1"}`}>
+            {(day.schools || [{ name: "", meals: day.meals }]).map((school, index) => <div key={index} className="min-w-0">
+              {school.name && <div className="font-semibold text-muted-foreground break-words [overflow-wrap:anywhere]" style={{ fontSize: fs.label }}>{school.name}</div>}
+              <div className="text-foreground break-words [overflow-wrap:anywhere]" style={{ fontSize: mealSize, color: s.mealColor || undefined, fontFamily: s.mealFont || undefined, lineHeight: tight ? 1.2 : normal ? 1.5 : 1.35 }}>
+                {school.meals.length ? (tight ? school.meals.join(" · ") : school.meals.map((meal, i) => <div key={i}>{meal}</div>)) : <span className="text-muted-foreground">No menu available</span>}
               </div>
-              <div className="space-y-0.5 text-center">
-                {day.meals.map((meal, j) => (
-                  <span
-                    key={j}
-                    className="block text-foreground"
-                    style={{ fontSize: mealSize, color: mealColor, fontFamily: mealFont }}
-                  >
-                    {meal}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
+            </div>)}
+          </div>
         </div>
-      ) : (
-        /* Compact Style (default) */
-        <div className="space-y-1.5 flex-1 overflow-y-auto">
-          {days.map((day, i) => (
-            <div
-              key={i}
-              className="flex items-start gap-3 rounded-lg border border-border/50 bg-muted/30 px-0.5 py-0.5 transition-colors hover:bg-muted/60"
-            >
-              <div className="shrink-0 w-16 pt-0.5" style={{ marginRight: 15 }}>
-                <span
-                  className="font-medium text-primary/80"
-                  style={{ fontSize: daySize, color: dayColor, fontFamily: dayFont }}
-                >
-                  {getDayLabel(day.date)}
-                </span>
-                <span
-                  className="block text-muted-foreground"
-                  style={{ fontSize: dateSize, color: dateColor }}
-                >
-                  {getShortDate(day.date)}
-                </span>
-              </div>
-              <div className="flex-1 min-w-0">
-                {day.meals.map((meal, j) => (
-                  <span
-                    key={j}
-                    className="font-medium text-foreground block truncate"
-                    style={{ fontSize: mealSize, color: mealColor, fontFamily: mealFont }}
-                  >
-                    {meal}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+      </article>)}
+    </div>}
+  </section>;
 }

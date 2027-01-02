@@ -97,7 +97,7 @@ export interface WeatherConfig {
 }
 
 export type FoodMenuSource = "calendar" | "skolmaten";
-export type FoodMenuDisplayMode = "compact" | "menu";
+export type FoodMenuDisplayMode = "normal" | "compact" | "more-compact" | "menu";
 
 export interface FoodMenuStyleConfig {
   dayColor: string;
@@ -111,6 +111,9 @@ export interface FoodMenuStyleConfig {
 }
 
 export interface FoodMenuConfig {
+  schoolName?: string;
+  secondSchool?: { name: string; source: FoodMenuSource; calendarEntity: string; skolmatenEntity: string };
+  schoolLayout?: "together" | "columns";
   source: FoodMenuSource;
   calendarEntity: string;
   skolmatenEntity: string;

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { mergeSchoolMenus, type FoodMenuDay } from "@/lib/food-menu";
 import { DashboardConfig, loadConfig, saveConfig, saveRemoteConfig, loadRemoteConfig, isConfigured, type HAState } from "@/lib/config";
 import { parseEntityRef, resolveEntityValue } from "@/lib/entity-resolver";
 import type { CalendarEntityConfig } from "@/lib/config";
@@ -654,98 +655,60 @@ export function usePersonData(
 // ── Food Menu (REST only) ───────────────────────────────────────
 
 export function useFoodMenuData(config: DashboardConfig) {
-  const [days, setDays] = useState<{ date: string; meals: string[] }[]>([]);
+  const [days, setDays] = useState<FoodMenuDay[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchData = useCallback(async () => {
     const fc = config.foodMenuConfig;
-
-    if (!isConfigured(config)) {
-      const now = new Date();
-      const numDays = fc?.days || 5;
-      const allMeals = [
-        ["Pasta Bolognese", "Caesar Salad"],
-        ["Chicken Stir Fry"],
-        ["Fish Tacos", "Grilled Veggies"],
-        ["Veggie Curry", "Naan Bread", "Raita"],
-        ["Meatballs & Mash"],
-        ["Salmon & Rice"],
-        ["Pizza Night", "Garlic Bread"],
-      ];
-      const skipWk = fc?.skipWeekends ?? false;
-      const mock: { date: string; meals: string[] }[] = [];
-      let offset = 0;
-      while (mock.length < numDays) {
-        const d = new Date(now);
-        d.setDate(d.getDate() + offset);
-        offset++;
-        if (skipWk && (d.getDay() === 0 || d.getDay() === 6)) continue;
-        mock.push({ date: d.toISOString().split("T")[0], meals: allMeals[mock.length % allMeals.length] });
+    const count = Math.max(1, Math.min(14, fc?.days || 5));
+    const now = new Date();
+    const today = formatLocalDate(now);
+    const allowed = (date: string) => {
+      const weekday = new Date(`${date}T12:00:00`).getDay();
+      return date >= today && (!fc?.skipWeekends || (weekday !== 0 && weekday !== 6));
+    };
+    const mock = (second = false): FoodMenuDay[] => {
+      const meals = second ? ["Tomato soup", "Baked salmon", "Vegetable lasagna", "Chicken & rice", "Potato pancakes"] : ["Pasta Bolognese", "Chicken Stir Fry", "Fish Tacos", "Veggie Curry", "Meatballs & Mash"];
+      const result: FoodMenuDay[] = [];
+      for (let offset = 0; result.length < count; offset++) {
+        const date = new Date(now); date.setDate(date.getDate() + offset);
+        const key = formatLocalDate(date);
+        if (allowed(key)) result.push({ date: key, meals: [meals[result.length % meals.length]] });
       }
-      setDays(mock);
-      setLoading(false);
-      return;
-    }
-
-    const source = fc?.source || "calendar";
-
-    if (source === "skolmaten") {
-      if (!fc?.skolmatenEntity) { setDays([]); setLoading(false); return; }
-      try {
-        const client = createHAClient(config);
-        const state = await client.getState(fc.skolmatenEntity);
-        const calendar = state?.attributes?.calendar;
-        if (!calendar || typeof calendar !== "object") { setDays([]); setLoading(false); return; }
-        const today = new Date().toISOString().split("T")[0];
-        const skipWk = fc.skipWeekends ?? false;
-        const numDays = fc.days || 5;
-        const result: { date: string; meals: string[] }[] = [];
-        const sortedDates = Object.keys(calendar).sort();
-        for (const dateStr of sortedDates) {
-          if (dateStr < today) continue;
-          if (result.length >= numDays) break;
-          if (skipWk) { const day = new Date(dateStr).getDay(); if (day === 0 || day === 6) continue; }
-          const entries = calendar[dateStr];
-          const meals = Array.isArray(entries) ? entries.map((e: any) => e.dish || e.summary || "").filter(Boolean) : [];
-          if (meals.length > 0) result.push({ date: dateStr, meals });
-        }
-        setDays(result);
-      } catch (err) {
-        console.error("Failed to fetch skolmaten data:", err);
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-
-    if (!fc?.calendarEntity) { setDays([]); setLoading(false); return; }
-
-    try {
+      return result;
+    };
+    const fetchSchool = async (school: { source?: string; calendarEntity?: string; skolmatenEntity?: string }): Promise<FoodMenuDay[]> => {
       const client = createHAClient(config);
-      const now = new Date();
-      const end = new Date(now.getTime() + (fc.days || 5) * 86400000);
-      const startStr = now.toISOString().replace(/\.\d{3}Z$/, "+00:00");
-      const endStr = end.toISOString().replace(/\.\d{3}Z$/, "+00:00");
-      const raw = await client.getCalendarEvents(fc.calendarEntity, startStr, endStr);
-      const byDate = new Map<string, string[]>();
-      for (const ev of raw) {
-        const dt = ev.start.date || (ev.start.dateTime ? ev.start.dateTime.split("T")[0] : "");
-        if (dt) {
-          if (!byDate.has(dt)) byDate.set(dt, []);
-          byDate.get(dt)!.push(ev.summary);
+      try {
+        if (school.source === "skolmaten") {
+          if (!school.skolmatenEntity) return [];
+          const state = await client.getState(school.skolmatenEntity);
+          const calendar = state?.attributes?.calendar;
+          if (!calendar || typeof calendar !== "object") return [];
+          return Object.keys(calendar).sort().filter(allowed).map(date => ({ date, meals: Array.isArray(calendar[date]) ? calendar[date].map((entry: any) => entry.dish || entry.summary || "").filter(Boolean) : [] })).filter(day => day.meals.length).slice(0, count);
         }
+        if (!school.calendarEntity) return [];
+        const start = new Date(now); start.setHours(0, 0, 0, 0);
+        const end = new Date(start); end.setDate(end.getDate() + count * 2 + 2);
+        const events = await client.getCalendarEvents(school.calendarEntity, start.toISOString(), end.toISOString());
+        const byDate = new Map<string, string[]>();
+        for (const event of events) {
+          const date = event.start.date || (event.start.dateTime ? formatLocalDate(new Date(event.start.dateTime)) : "");
+          if (date && allowed(date) && event.summary) byDate.set(date, [...(byDate.get(date) || []), event.summary]);
+        }
+        return [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(0, count).map(([date, meals]) => ({ date, meals }));
+      } catch (error) {
+        console.error("Failed to fetch school menu:", error);
+        return [];
       }
-      const skipWk = fc.skipWeekends ?? false;
-      const sorted = [...byDate.entries()]
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .filter(([date]) => { if (!skipWk) return true; const day = new Date(date).getDay(); return day !== 0 && day !== 6; })
-        .map(([date, meals]) => ({ date, meals }));
-      setDays(sorted);
-    } catch (err) {
-      console.error("Failed to fetch food menu:", err);
-    } finally {
-      setLoading(false);
-    }
+    };
+    const demo = !isConfigured(config);
+    const [first, second] = await Promise.all([
+      demo ? Promise.resolve(mock()) : fetchSchool(fc || {}),
+      fc?.secondSchool ? (demo ? Promise.resolve(mock(true)) : fetchSchool(fc.secondSchool)) : Promise.resolve([]),
+    ]);
+    setDays(fc?.secondSchool ? mergeSchoolMenus(first, second, [fc.schoolName || "School 1", fc.secondSchool.name || "School 2"], count) : first.map(day => fc?.schoolName ? { ...day, schools: [{ name: fc.schoolName, meals: day.meals }] } : day));
+    setLoading(false);
   }, [config]);
 
   useEffect(() => {
@@ -755,4 +718,8 @@ export function useFoodMenuData(config: DashboardConfig) {
   }, [fetchData, config.refreshInterval]);
 
   return { menuDays: days, loading };
+}
+
+function formatLocalDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }

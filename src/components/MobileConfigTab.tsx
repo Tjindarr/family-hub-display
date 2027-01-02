@@ -1,3 +1,4 @@
+import FoodMenuSchoolsEditor from "@/components/FoodMenuSchoolsEditor";
 import { useState } from "react";
 import SettingsSections from "@/components/SettingsSections";
 import { Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
@@ -671,6 +672,7 @@ function SingletonOverrides({
             </Select>
           </div>
           <EntityAutocomplete value={value.foodMenuConfig.source === "calendar" ? value.foodMenuConfig.calendarEntity : value.foodMenuConfig.skolmatenEntity} onChange={(v) => upd({ foodMenuConfig: { ...value.foodMenuConfig!, [value.foodMenuConfig!.source === "calendar" ? "calendarEntity" : "skolmatenEntity"]: v } as FoodMenuConfig })} config={config} domainFilter={value.foodMenuConfig.source === "calendar" ? "calendar" : "sensor"} />
+          <FoodMenuSchoolsEditor value={value.foodMenuConfig} onChange={foodMenuConfig => upd({ foodMenuConfig })} config={config} />
         </OverrideBlock>
       )}
 

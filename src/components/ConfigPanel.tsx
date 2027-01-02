@@ -1,3 +1,5 @@
+import FoodMenuSchoolsEditor from "@/components/FoodMenuSchoolsEditor";
+import { hasFoodMenu } from "@/lib/food-menu";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Icon } from "@iconify/react";
@@ -378,7 +380,7 @@ function SettingsEditor({ config, onSave, onClose }: ConfigPanelProps & { onClos
     const rsIds = (config.rssFeeds || []).map((s) => s.id);
     const vcIds = (config.vehicles || []).map((v) => v.id);
     const hn = (config.notificationConfig?.showHANotifications || (config.notificationConfig?.alertRules?.length > 0)) ?? false;
-    const hasFM = !!(config.foodMenuConfig?.calendarEntity || config.foodMenuConfig?.skolmatenEntity);
+    const hasFM = hasFoodMenu(config.foodMenuConfig);
     const awIds = (config.actionWidgets || []).map((a) => a.id);
     const cgIds = (config.cameraGrids || []).map((c) => c.id);
     const pkIds = (config.parcelWidgets || []).map((p) => p.id);
@@ -429,7 +431,7 @@ function SettingsEditor({ config, onSave, onClose }: ConfigPanelProps & { onClos
     const pkIds = parcelWidgets.map((p) => p.id);
     const pwIds = powerFlows.map((p) => p.id);
     const efIds = energyFlows.map((p) => p.id);
-    const hasFM = !!(foodMenuConfig.calendarEntity || foodMenuConfig.skolmatenEntity);
+    const hasFM = hasFoodMenu(foodMenuConfig);
     const defaults = getDefaultWidgetIds(tempEntities, personEntities.length, gsIds, sgIds, rsIds, hasNotif, vcIds, pollenConfig.sensors.length > 0, hasFM, enableChores || choreWidgetConfig.enabled, awIds, cgIds, pkIds, pwIds, efIds, tibberWidgets.map((w) => w.id), tibberOverviews.map((w) => w.id));
     const validSet = new Set(defaults);
     const currentValid = widgetOrder.filter((id) => validSet.has(id));
@@ -1542,7 +1544,7 @@ function WidgetStyleControls({ style, onChange, fields }: {
                   onChange={(e) => {
                     const val = e.target.value as "none" | "calendar" | "skolmaten";
                     if (val === "none") {
-                      setFoodMenuConfig((prev) => ({ ...prev, source: "calendar", calendarEntity: "", skolmatenEntity: "" }));
+                      setFoodMenuConfig((prev) => ({ ...prev, source: "calendar", calendarEntity: "", skolmatenEntity: "", secondSchool: undefined }));
                     } else {
                       setFoodMenuConfig((prev) => ({ ...prev, source: val }));
                     }
@@ -1554,8 +1556,7 @@ function WidgetStyleControls({ style, onChange, fields }: {
                   <option value="skolmaten">Skolmaten Sensor</option>
                 </select>
               </div>
-              {(foodMenuConfig.calendarEntity || foodMenuConfig.skolmatenEntity || foodMenuConfig.source === "skolmaten") ? (
-                <>
+              <>
                   {(foodMenuConfig.source || "calendar") === "calendar" ? (
                     <div>
                       <Label className="text-xs text-muted-foreground">Calendar Entity</Label>
@@ -1609,17 +1610,7 @@ function WidgetStyleControls({ style, onChange, fields }: {
                     <Label htmlFor="showMenuTitle" className="text-xs text-muted-foreground cursor-pointer">Show "MENU" title and icon</Label>
                   </div>
 
-                  <div>
-                    <Label className="text-xs text-muted-foreground">Display Mode</Label>
-                    <select
-                      value={foodMenuConfig.displayMode || "compact"}
-                      onChange={(e) => setFoodMenuConfig((prev) => ({ ...prev, displayMode: e.target.value as "compact" | "menu" }))}
-                      className="mt-1 w-full rounded-md bg-muted border border-border px-3 py-2 text-sm text-foreground"
-                    >
-                      <option value="compact">Compact (side-by-side)</option>
-                      <option value="menu">Menu Style (restaurant)</option>
-                    </select>
-                  </div>
+                  <FoodMenuSchoolsEditor value={foodMenuConfig} onChange={setFoodMenuConfig} config={config} />
 
                   {/* Styling */}
                   <div className="border-t border-border pt-2 mt-2 space-y-2">
@@ -1681,8 +1672,7 @@ function WidgetStyleControls({ style, onChange, fields }: {
                       </div>
                     </div>
                   </div>
-                </>
-              ) : null}
+              </>
             </CollapsibleSection>
 
             {/* Electricity */}
@@ -2921,6 +2911,7 @@ function WidgetStyleControls({ style, onChange, fields }: {
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
                   <Switch
+                    aria-label="Enable HomeChores widget"
                     checked={choreWidgetConfig.enabled}
                     onCheckedChange={(checked) => setChoreWidgetConfig((prev) => ({ ...prev, enabled: checked }))}
                   />
